@@ -1,4 +1,4 @@
-// Multi-Page PDF Viewer & Collaborative Placement Controller
+// Multi-Page PDF Viewer & Collaborative Placement Controller with Reassurance Overlay
 (async function() {
   const pdfContainer = document.getElementById('pdfContainer');
   const docTitleEl = document.getElementById('docTitle');
@@ -7,6 +7,9 @@
   const btnOpenSignModal = document.getElementById('btnOpenSignModal');
   const placementGuideText = document.getElementById('placementGuideText');
   const btnConfirmPlacement = document.getElementById('btnConfirmPlacement');
+  const btnSignerAuth = document.getElementById('btnSignerAuth');
+  const completionModal = document.getElementById('completionModal');
+  const btnCloseCompletionModal = document.getElementById('btnCloseCompletionModal');
   const toast = document.getElementById('toast');
 
   const pathParts = window.location.pathname.split('/');
@@ -16,11 +19,11 @@
   let pdfDoc = null;
   let pageWrappers = [];
   let sigPad = null;
-  
-  // Placement state
-  let currentPlacement = null; // { name, title, signatureDataUrl, pageNum, xRatio, yRatio, widthRatio, heightRatio, element }
+  let currentPlacement = null;
+  let currentUser = null;
 
   function showToast(message, duration = 3000) {
+    if (!toast) return;
     toast.textContent = message;
     toast.style.display = 'block';
     setTimeout(() => {
@@ -28,9 +31,39 @@
     }, duration);
   }
 
+  async function checkUserAuth() {
+    try {
+      const res = await fetch('/api/auth/me');
+      const data = await res.json();
+      if (data.user) {
+        currentUser = data.user;
+        btnSignerAuth.innerHTML = `<span>👤 ${escapeHtml(currentUser.email.split('@')[0])}</span>`;
+        btnSignerAuth.style.borderColor = 'var(--primary)';
+        btnSignerAuth.style.color = 'var(--primary)';
+      }
+    } catch (e) {}
+  }
+
+  if (btnSignerAuth) {
+    btnSignerAuth.addEventListener('click', () => {
+      if (currentUser) {
+        alert(`Signed in as: ${currentUser.email}\nSubscription: ${currentUser.isProActive ? 'Pro' : 'Free'}`);
+      } else {
+        window.location.href = '/';
+      }
+    });
+  }
+
+  if (btnCloseCompletionModal && completionModal) {
+    btnCloseCompletionModal.addEventListener('click', () => {
+      completionModal.classList.remove('active');
+    });
+  }
+
   // Initialize
   async function init() {
     sigPad = new SignaturePadController();
+    await checkUserAuth();
 
     try {
       // 1. Fetch Room metadata
@@ -41,7 +74,6 @@
       docTitleEl.textContent = `${roomData.title} (${roomData.totalPages} pages)`;
       jumpPageNumEl.textContent = `Page ${roomData.targetPage}`;
 
-      // Setup jump button
       btnJumpToTarget.addEventListener('click', () => {
         scrollToPage(roomData.targetPage);
       });
@@ -50,17 +82,12 @@
       const loadingTask = pdfjsLib.getDocument(`/api/rooms/${roomId}/pdf`);
       pdfDoc = await loadingTask.promise;
 
-      // Render all page containers
-      document.getElementById('loadingIndicator').remove();
+      document.getElementById('loadingIndicator')?.remove();
       await renderDocumentPages();
 
-      // Render existing signatures
       renderExistingSignatures(roomData.signatures || []);
-
-      // Start live polling for new signatures from peers
       setInterval(pollPeerSignatures, 5000);
 
-      // Auto-scroll to target page on initial load for maximum user convenience
       setTimeout(() => {
         scrollToPage(roomData.targetPage, 'smooth');
       }, 500);
@@ -97,7 +124,6 @@
       overlayLayer.className = 'pdf-overlay-layer';
       overlayLayer.dataset.page = pageNum;
 
-      // Page number badge
       const badge = document.createElement('div');
       badge.className = 'page-badge';
       badge.textContent = `Page ${pageNum} of ${pdfDoc.numPages}${pageNum === roomData.targetPage ? ' (Signature Block)' : ''}`;
@@ -109,10 +135,7 @@
 
       pageWrappers[pageNum] = { wrapper: pageWrapper, overlay: overlayLayer, viewport };
 
-      // Render PDF page onto canvas
       page.render({ canvasContext: context, viewport });
-
-      // Click on overlay to position active signature chip
       overlayLayer.addEventListener('click', (e) => handleOverlayClick(e, pageNum));
     }
   }
@@ -126,7 +149,6 @@
   }
 
   function renderExistingSignatures(signatures) {
-    // Clear old existing badges
     document.querySelectorAll('.existing-signature-chip').forEach(el => el.remove());
 
     signatures.forEach(sig => {
@@ -145,7 +167,6 @@
       img.className = 'existing-signature-img';
       chip.appendChild(img);
 
-      // Only show name banner on existing chips if showName was enabled
       if (sig.showName && sig.signerName && sig.signerName !== 'Signer') {
         const nameLabel = document.createElement('span');
         nameLabel.className = 'existing-signature-name';
@@ -193,7 +214,6 @@
     const newWidth = Math.max(0.06, Math.min(0.75, currentPlacement.widthRatio * factor));
     const newHeight = (newWidth * pageAspect) / aspectRatio;
 
-    // Keep center of signature fixed when scaling
     const centerX = currentPlacement.xRatio + currentPlacement.widthRatio / 2;
     const centerY = currentPlacement.yRatio + currentPlacement.heightRatio / 2;
     const newX = Math.max(0, Math.min(1 - newWidth, centerX - newWidth / 2));
@@ -220,10 +240,8 @@
   }
 
   function startPlacement(sigResult) {
-    // Scroll to designated target page if not already there
     scrollToPage(roomData.targetPage);
 
-    // Remove any previous temporary chip
     if (currentPlacement && currentPlacement.element) {
       currentPlacement.element.remove();
     }
@@ -234,7 +252,6 @@
     const pageAspect = overlayRect.width / overlayRect.height;
     const sigAspect = sigResult.aspectRatio || 2.5;
 
-    // Natural initial placement width and height
     const defaultWidthRatio = 0.20;
     const defaultHeightRatio = Math.max(0.02, Math.min(0.4, (defaultWidthRatio * pageAspect) / sigAspect));
     const defaultXRatio = Math.max(0, Math.min(1 - defaultWidthRatio, 0.40));
@@ -252,7 +269,6 @@
     img.className = 'active-signature-img';
     chip.appendChild(img);
 
-    // 4 Corner resize grab handles for desktop & mobile
     ['nw', 'ne', 'sw', 'se'].forEach(pos => {
       const handle = document.createElement('div');
       handle.className = `chip-handle chip-handle-${pos}`;
@@ -260,7 +276,6 @@
       chip.appendChild(handle);
     });
 
-    // Only show name label if user explicitly opted in and provided a name
     if (sigResult.showName && sigResult.name && sigResult.name.trim()) {
       const label = document.createElement('span');
       label.className = 'chip-label';
@@ -289,7 +304,6 @@
 
     makeChipInteractive(chip, targetObj.overlay, defaultPage);
 
-    // Update bottom UI
     btnOpenSignModal.style.display = 'none';
     placementGuideText.textContent = 'Drag or resize signature';
     placementGuideText.style.display = 'block';
@@ -312,7 +326,6 @@
     const xRatio = Math.max(0, Math.min(1 - currentPlacement.widthRatio, clickX / rect.width));
     const yRatio = Math.max(0, Math.min(1 - currentPlacement.heightRatio, clickY / rect.height));
 
-    // Move element to new page overlay if clicked on another page
     if (currentPlacement.pageNum !== pageNum) {
       currentPlacement.element.remove();
       overlay.appendChild(currentPlacement.element);
@@ -341,13 +354,11 @@
     let isDragging = false;
     let isResizing = false;
     let resizeCorner = null;
-
     let startX, startY, startLeftRatio, startTopRatio, startWidthRatio, startHeightRatio;
     let initialPinchDistance = 0;
     let initialPinchWidthRatio = 0;
 
     const onPointerDown = (e) => {
-      // 1. Check if user grabbed a corner resize handle
       const cornerHandle = e.target.closest('.chip-handle');
       if (cornerHandle) {
         isResizing = true;
@@ -365,7 +376,6 @@
         return;
       }
 
-      // 2. Check for 2-finger pinch gesture on mobile
       if (e.touches && e.touches.length === 2) {
         isResizing = true;
         resizeCorner = 'pinch';
@@ -379,7 +389,6 @@
         return;
       }
 
-      // 3. Otherwise standard drag
       isDragging = true;
       const clientX = e.touches ? e.touches[0].clientX : e.clientX;
       const clientY = e.touches ? e.touches[0].clientY : e.clientY;
@@ -395,7 +404,6 @@
       const pageAspect = currentPlacement.pageAspect || (rect.width / rect.height);
       const sigAspect = currentPlacement.aspectRatio || 2.5;
 
-      // Handle 2-finger mobile pinch
       if (isResizing && resizeCorner === 'pinch' && e.touches && e.touches.length === 2) {
         const currentDistance = Math.hypot(
           e.touches[0].clientX - e.touches[1].clientX,
@@ -426,7 +434,6 @@
         return;
       }
 
-      // Handle Corner Drag Resizing
       if (isResizing && resizeCorner) {
         const clientX = e.touches ? e.touches[0].clientX : e.clientX;
         const clientY = e.touches ? e.touches[0].clientY : e.clientY;
@@ -450,7 +457,6 @@
           newY = Math.max(0, startTopRatio - (newH - startHeightRatio));
         }
 
-        // Clamp to page boundaries
         newX = Math.max(0, Math.min(1 - newW, newX));
         newY = Math.max(0, Math.min(1 - newH, newY));
 
@@ -469,7 +475,6 @@
         return;
       }
 
-      // Handle Dragging
       if (isDragging) {
         const clientX = e.touches ? e.touches[0].clientX : e.clientX;
         const clientY = e.touches ? e.touches[0].clientY : e.clientY;
@@ -545,22 +550,25 @@
 
       showToast('🎉 Signature successfully stamped and locked!');
       
-      // Cleanup temporary active chip
       if (currentPlacement.element) {
         currentPlacement.element.remove();
       }
       currentPlacement = null;
 
-      // Refresh signatures from server
       await pollPeerSignatures();
 
-      // Show completed message in bottom bar
+      // Show completed state in bottom bar
       document.getElementById('signerActionBar').innerHTML = `
         <div style="color: #4ade80; font-weight: 700; font-size: 0.95rem; display: flex; align-items: center; gap: 0.5rem;">
           <span>✓</span>
-          <span>Thank you! Your signature has been recorded on Page ${payload.page}.</span>
+          <span>Signature recorded on Page ${payload.page}. You may safely exit.</span>
         </div>
       `;
+
+      // Trigger reassurance viral completion dialog
+      if (completionModal) {
+        completionModal.classList.add('active');
+      }
 
     } catch (err) {
       console.error('Submit signature error:', err);
@@ -569,6 +577,16 @@
       btnConfirmPlacement.textContent = '✓ Submit & Lock Signature';
     }
   });
+
+  function escapeHtml(str) {
+    return (str || '').replace(/[&<>'"]/g, tag => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      "'": '&#39;',
+      '"': '&quot;'
+    }[tag] || tag));
+  }
 
   init();
 })();

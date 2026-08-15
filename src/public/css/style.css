@@ -18,7 +18,10 @@
   
   --success: #059669;
   --success-light: #ecfdf5;
+  --warning: #d97706;
+  --warning-light: #fffbeb;
   --danger: #dc2626;
+  --danger-light: #fef2f2;
   
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
@@ -51,11 +54,11 @@ body {
   flex-direction: column;
 }
 
-/* Header */
+/* Header & Navigation */
 .app-header {
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border);
-  padding: 1rem 1.5rem;
+  padding: 0.85rem 1.5rem;
   position: sticky;
   top: 0;
   z-index: 40;
@@ -85,6 +88,7 @@ body {
   align-items: center;
   justify-content: center;
   box-shadow: var(--shadow-sm);
+  font-size: 1.1rem;
 }
 
 .brand-badge {
@@ -94,7 +98,50 @@ body {
   color: var(--success);
   padding: 0.2rem 0.6rem;
   border-radius: var(--radius-full);
-  margin-left: 0.5rem;
+  margin-left: 0.25rem;
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.user-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.8rem;
+  background: var(--bg-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.user-badge:hover {
+  background: #e2e8f0;
+}
+
+.plan-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-full);
+  text-transform: uppercase;
+}
+
+.plan-pill.pro {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.plan-pill.free {
+  background: #e2e8f0;
+  color: #475569;
 }
 
 /* Containers */
@@ -109,11 +156,11 @@ body {
 /* Hero Section */
 .hero {
   text-align: center;
-  margin-bottom: 2.5rem;
+  margin-bottom: 2rem;
 }
 
 .hero-title {
-  font-size: 2.5rem;
+  font-size: 2.35rem;
   font-weight: 800;
   letter-spacing: -0.03em;
   color: var(--text-primary);
@@ -122,10 +169,36 @@ body {
 }
 
 .hero-subtitle {
-  font-size: 1.125rem;
+  font-size: 1.05rem;
   color: var(--text-secondary);
-  max-width: 600px;
+  max-width: 620px;
   margin: 0 auto;
+}
+
+/* Quota Banner */
+.quota-banner {
+  background: var(--primary-light);
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radius-md);
+  padding: 0.85rem 1.25rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.9rem;
+}
+
+.quota-banner.warning {
+  background: var(--warning-light);
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.quota-banner.pro {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
 }
 
 /* Cards */
@@ -136,6 +209,15 @@ body {
   box-shadow: var(--shadow-md);
   padding: 2rem;
   margin-bottom: 1.5rem;
+}
+
+.card-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin-bottom: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 /* Upload Dropzone */
@@ -227,14 +309,14 @@ body {
 
 /* Forms */
 .form-group {
-  margin-top: 1.5rem;
+  margin-top: 1.25rem;
 }
 
 .form-label {
   display: block;
   font-size: 0.875rem;
   font-weight: 600;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.4rem;
   color: var(--text-primary);
 }
 
@@ -267,7 +349,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0.8rem 1.5rem;
+  padding: 0.75rem 1.4rem;
   border-radius: var(--radius-md);
   font-family: inherit;
   font-weight: 600;
@@ -299,6 +381,16 @@ body {
   transform: translateY(-1px);
 }
 
+.btn-danger {
+  background: var(--danger-light);
+  color: var(--danger);
+  border: 1px solid #fecaca;
+}
+
+.btn-danger:hover {
+  background: #fee2e2;
+}
+
 .btn-secondary {
   background: var(--bg-muted);
   color: var(--text-primary);
@@ -314,63 +406,180 @@ body {
 }
 
 .btn-sm {
-  padding: 0.4rem 0.8rem;
+  padding: 0.35rem 0.75rem;
   font-size: 0.85rem;
 }
 
-/* Share Link Box */
-.share-box {
-  background: var(--bg-muted);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 1rem;
+/* My Rooms Dashboard List */
+.room-list {
   display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  margin: 1rem 0;
+  flex-direction: column;
+  gap: 0.85rem;
 }
 
-.share-input {
-  flex: 1;
-  background: white;
+.room-card {
   border: 1px solid var(--border);
-  padding: 0.6rem 0.8rem;
-  border-radius: var(--radius-sm);
-  font-family: monospace;
-  font-size: 0.9rem;
+  border-radius: var(--radius-md);
+  padding: 1.1rem 1.25rem;
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  transition: all 0.15s ease;
+}
+
+.room-card:hover {
+  border-color: #cbd5e1;
+  box-shadow: var(--shadow-sm);
+}
+
+.room-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.room-name {
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 0.25rem;
+}
+
+.room-meta {
+  font-size: 0.825rem;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.room-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Modals */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(4px);
+  z-index: 100;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  animation: fadeIn 0.15s ease;
+}
+
+.modal-backdrop.active {
+  display: flex;
+}
+
+.modal-box {
+  background: white;
+  border-radius: var(--radius-lg);
+  width: 100%;
+  max-width: 440px;
+  padding: 2rem;
+  box-shadow: var(--shadow-xl);
+  position: relative;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.modal-close {
+  position: absolute;
+  top: 1.25rem;
+  right: 1.25rem;
+  background: none;
+  border: none;
+  font-size: 1.25rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 0.25rem;
+  line-height: 1;
+}
+
+.modal-close:hover {
   color: var(--text-primary);
 }
 
-/* Signer Roster Table */
-.roster-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 1rem;
-}
-
-.roster-table th, .roster-table td {
-  padding: 0.75rem 1rem;
-  text-align: left;
+.auth-tabs {
+  display: flex;
   border-bottom: 1px solid var(--border);
-  font-size: 0.9rem;
+  margin-bottom: 1.5rem;
 }
 
-.roster-table th {
-  font-weight: 600;
+.auth-tab {
+  flex: 1;
+  text-align: center;
+  padding: 0.75rem;
+  font-weight: 700;
+  font-size: 0.95rem;
   color: var(--text-secondary);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  background: none;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+}
+
+.auth-tab.active {
+  color: var(--primary);
+  border-bottom-color: var(--primary);
+}
+
+.google-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: white;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  cursor: pointer;
+  margin-bottom: 1.25rem;
+  transition: all 0.15s ease;
+}
+
+.google-btn:hover {
   background: var(--bg-muted);
 }
 
-.status-chip {
-  display: inline-flex;
+.divider {
+  display: flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.2rem 0.6rem;
-  border-radius: var(--radius-full);
-  font-size: 0.75rem;
-  font-weight: 600;
-  background: var(--success-light);
-  color: var(--success);
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  margin: 1.25rem 0;
+}
+
+.divider::before, .divider::after {
+  content: '';
+  flex: 1;
+  border-bottom: 1px solid var(--border);
+}
+
+.divider:not(:empty)::before {
+  margin-right: .5em;
+}
+
+.divider:not(:empty)::after {
+  margin-left: .5em;
 }
 
 /* Toast & Feedback */
@@ -385,7 +594,7 @@ body {
   box-shadow: var(--shadow-lg);
   font-size: 0.9rem;
   font-weight: 500;
-  z-index: 100;
+  z-index: 150;
   display: none;
   animation: fadeIn 0.2s ease;
 }
@@ -466,5 +675,13 @@ body {
   }
   .main-container {
     padding: 1.5rem 1rem;
+  }
+  .room-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .room-actions {
+    width: 100%;
+    justify-content: flex-end;
   }
 }

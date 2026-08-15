@@ -1,4 +1,4 @@
-// Signature Pad Canvas & Generator
+// Signature Pad Canvas & Generator with Saved Signature Support
 class SignaturePadController {
   constructor() {
     this.canvas = document.getElementById('signatureCanvas');
@@ -6,14 +6,19 @@ class SignaturePadController {
     this.modal = document.getElementById('signatureModal');
     
     // Mode tabs
+    this.tabSaved = document.getElementById('tabSaved');
     this.tabDraw = document.getElementById('tabDraw');
     this.tabType = document.getElementById('tabType');
     this.tabUpload = document.getElementById('tabUpload');
     
     // Mode sections
+    this.savedSection = document.getElementById('savedSection');
     this.drawSection = document.getElementById('drawSection');
     this.typeSection = document.getElementById('typeSection');
     this.uploadSection = document.getElementById('uploadSection');
+    this.savedSignaturePreviewImg = document.getElementById('savedSignaturePreviewImg');
+    this.saveToAccountRow = document.getElementById('saveToAccountRow');
+    this.chkSaveToAccount = document.getElementById('chkSaveToAccount');
     
     // Type mode elements
     this.typePreview = document.getElementById('typePreview');
@@ -38,7 +43,7 @@ class SignaturePadController {
 
     this.isDrawing = false;
     this.hasDrawn = false;
-    this.mode = 'draw'; // 'draw' | 'type' | 'upload'
+    this.mode = 'draw'; // 'saved' | 'draw' | 'type' | 'upload'
     this.currentColor = '#1e3a8a';
     this.points = [];
     this.onSignatureReady = null;
@@ -46,6 +51,8 @@ class SignaturePadController {
     // Upload state
     this.uploadedImage = null;
     this.uploadedFileName = '';
+    this.savedSignatureUrl = null;
+    this.currentUser = null;
 
     this.init();
   }
@@ -64,6 +71,7 @@ class SignaturePadController {
     window.addEventListener('touchend', () => this.endStroke());
 
     // Mode tabs switching
+    if (this.tabSaved) this.tabSaved.addEventListener('click', () => this.switchMode('saved'));
     if (this.tabDraw) this.tabDraw.addEventListener('click', () => this.switchMode('draw'));
     if (this.tabType) this.tabType.addEventListener('click', () => this.switchMode('type'));
     if (this.tabUpload) this.tabUpload.addEventListener('click', () => this.switchMode('upload'));
@@ -96,7 +104,6 @@ class SignaturePadController {
       this.uploadDropzone.addEventListener('click', () => this.signFileInput.click());
       this.signFileInput.addEventListener('change', (e) => this.handleFileInputChange(e));
 
-      // Drag & drop on dropzone
       ['dragenter', 'dragover'].forEach(eventName => {
         this.uploadDropzone.addEventListener(eventName, (e) => {
           e.preventDefault();
@@ -134,6 +141,29 @@ class SignaturePadController {
     }
 
     this.btnApply.addEventListener('click', () => this.handleApply());
+
+    // Check user session for saved signature
+    this.fetchUserSession();
+  }
+
+  async fetchUserSession() {
+    try {
+      const res = await fetch('/api/auth/me');
+      const data = await res.json();
+      if (data.user) {
+        this.currentUser = data.user;
+        if (this.saveToAccountRow) this.saveToAccountRow.style.display = 'flex';
+
+        if (data.user.savedSignatureUrl) {
+          this.savedSignatureUrl = data.user.savedSignatureUrl;
+          if (this.tabSaved) {
+            this.tabSaved.style.display = 'block';
+            this.savedSignaturePreviewImg.src = this.savedSignatureUrl;
+            this.switchMode('saved');
+          }
+        }
+      }
+    } catch (e) {}
   }
 
   resizeCanvas() {
@@ -221,16 +251,20 @@ class SignaturePadController {
     this.mode = mode;
     
     // Update tab active states
-    [this.tabDraw, this.tabType, this.tabUpload].forEach(t => {
+    [this.tabSaved, this.tabDraw, this.tabType, this.tabUpload].forEach(t => {
       if (t) t.classList.remove('active');
     });
     
     // Hide all sections
+    if (this.savedSection) this.savedSection.style.display = 'none';
     if (this.drawSection) this.drawSection.style.display = 'none';
     if (this.typeSection) this.typeSection.style.display = 'none';
     if (this.uploadSection) this.uploadSection.style.display = 'none';
 
-    if (mode === 'draw') {
+    if (mode === 'saved' && this.tabSaved) {
+      this.tabSaved.classList.add('active');
+      if (this.savedSection) this.savedSection.style.display = 'block';
+    } else if (mode === 'draw') {
       if (this.tabDraw) this.tabDraw.classList.add('active');
       if (this.drawSection) this.drawSection.style.display = 'block';
     } else if (mode === 'type') {
@@ -255,7 +289,6 @@ class SignaturePadController {
   loadSignatureFile(file) {
     if (!file) return;
 
-    // Validate mime type or extension
     const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
     const validExts = ['.png', '.jpg', '.jpeg', '.webp'];
     const isMimeValid = validTypes.includes(file.type.toLowerCase());
@@ -266,7 +299,6 @@ class SignaturePadController {
       return;
     }
 
-    // Max 10MB limit
     if (file.size > 10 * 1024 * 1024) {
       alert('Image file size is too large (max 10MB). Please choose a smaller image.');
       return;
@@ -320,14 +352,11 @@ class SignaturePadController {
 
         if (a === 0) continue;
 
-        // Calculate perceived luminance
         const lum = 0.299 * r + 0.587 * g + 0.114 * b;
 
         if (lum > 220 || (r > 215 && g > 215 && b > 215)) {
-          // Pure / near-white background -> completely transparent
           data[i + 3] = 0;
         } else if (lum > 175) {
-          // Smooth anti-aliased edge transition for ink outlines
           const alphaRatio = (220 - lum) / 45;
           data[i + 3] = Math.round(a * Math.max(0, Math.min(1, alphaRatio)));
         }
@@ -336,7 +365,6 @@ class SignaturePadController {
       ctx.putImageData(imgData, 0, 0);
     }
 
-    // Auto-crop bounding box around ink
     return this.trimCanvas(offscreen, 6);
   }
 
@@ -427,28 +455,32 @@ class SignaturePadController {
     };
   }
 
-  handleApply() {
+  async handleApply() {
     const name = this.nameInput.value.trim();
     let signatureDataUrl = '';
     let aspectRatio = 2.5;
 
-    if (this.mode === 'draw') {
+    if (this.mode === 'saved') {
+      if (!this.savedSignatureUrl) {
+        alert('No saved signature found.');
+        return;
+      }
+      signatureDataUrl = this.savedSignatureUrl;
+      aspectRatio = 2.5;
+    } else if (this.mode === 'draw') {
       if (!this.hasDrawn) {
         alert('Please draw your signature before submitting.');
         return;
       }
-      // Tightly auto-crop drawn strokes
       const cropResult = this.trimCanvas(this.canvas, 8);
       signatureDataUrl = cropResult.dataUrl;
       aspectRatio = cropResult.aspectRatio;
     } else if (this.mode === 'type') {
-      // In Type mode, a name is required to generate cursive strokes
       if (!name) {
         alert('Please enter your name to generate a cursive signature.');
         this.nameInput.focus();
         return;
       }
-      // Generate cursive PNG via offscreen canvas
       const offscreen = document.createElement('canvas');
       offscreen.width = 700;
       offscreen.height = 250;
@@ -459,7 +491,6 @@ class SignaturePadController {
       ctx.textBaseline = 'middle';
       ctx.fillText(name, 350, 125);
 
-      // Tightly auto-crop cursive text
       const cropResult = this.trimCanvas(offscreen, 6);
       signatureDataUrl = cropResult.dataUrl;
       aspectRatio = cropResult.aspectRatio;
@@ -476,6 +507,19 @@ class SignaturePadController {
       }
       signatureDataUrl = cropResult.dataUrl;
       aspectRatio = cropResult.aspectRatio;
+    }
+
+    // Save to account if requested
+    if (this.currentUser && this.chkSaveToAccount && this.chkSaveToAccount.checked && signatureDataUrl) {
+      try {
+        await fetch('/api/auth/saved-signature', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ signatureData: signatureDataUrl })
+        });
+        this.savedSignatureUrl = signatureDataUrl;
+        if (this.tabSaved) this.tabSaved.style.display = 'block';
+      } catch (e) {}
     }
 
     const showName = this.chkShowName ? this.chkShowName.checked : false;
