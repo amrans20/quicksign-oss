@@ -63,8 +63,8 @@ Database Schema (users, license_keys, otp_tokens)
   - `POST /api/license/redeem` (Redeems key and extends `expires_at`).
   - `POST /api/auth/saved-signature` (Save/update user's reusable signature).
   - Update `POST /api/rooms` with `checkUploadQuota` middleware:
-    - Check verification: Prompt OTP if user signed up via email+password and hasn't verified yet (Google users are pre-verified).
-    - Verified users get **1 Free Starter Room** (unlimited signers).
+    - Check verification: Prompt OTP if user signed up via email+password and enabled OTP.
+    - Free Tier Quota: Allows **1 Lifetime Free Room** (`lifetime_rooms_used < 1`). Deleting the room deletes files from server, but lifetime quota remains spent.
     - Pro users (`expires_at > NOW()`) get unlimited rooms.
 
 ### 🔍 Checkpoint: API & Quotas
