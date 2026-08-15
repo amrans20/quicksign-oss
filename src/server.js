@@ -1,13 +1,17 @@
 import express from 'express';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { v4 as uuidv4 } from 'uuid';
 import { PORT, UPLOADS_DIR, getPublicBaseUrl } from './config.js';
-import { RoomModel, SignatureModel } from './database.js';
+import { RoomModel, SignatureModel, UserModel } from './database.js';
 import { PdfService } from './pdfService.js';
+import { AuthService } from './authService.js';
+import { EmailService } from './emailService.js';
+import { LicenseService } from './licenseService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,9 +19,25 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 
 const app = express();
 
-app.use(cors());
+app.use(cors({ origin: true, credentials: true }));
+app.use(cookieParser());
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
+
+// Auth context extraction middleware
+app.use((req, res, next) => {
+  const token = req.cookies[AuthService.COOKIE_NAME] || req.headers.authorization?.replace('Bearer ', '');
+  if (token) {
+    const payload = AuthService.verifySessionToken(token);
+    if (payload && payload.uid) {
+      const user = UserModel.getById(payload.uid);
+      if (user) {
+        req.user = user;
+      }
+    }
+  }
+  next();
+});
 
 // Static frontend assets
 app.use(express.static(PUBLIC_DIR));
@@ -48,7 +68,301 @@ const upload = multer({
   }
 });
 
-// API Routes
+// ==========================================
+// Authentication & User REST API
+// ==========================================
+
+/**
+ * Register a new user (Instant registration for User B without OTP)
+ */
+app.post('/api/auth/register', async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    if (!email || !password || password.length < 6) {
+      return res.status(400).json({ error: 'Email and password (min 6 characters) are required.' });
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const existing = UserModel.getByEmail(cleanEmail);
+    if (existing) {
+      return res.status(400).json({ error: 'An account with this email already exists. Please log in.' });
+    }
+
+    const passwordHash = await AuthService.hashPassword(password);
+    const userId = 'usr_' + uuidv4().replace(/-/g, '').slice(0, 12);
+
+    const user = UserModel.create({
+      id: userId,
+      email: cleanEmail,
+      passwordHash,
+      role: 'user_b',
+      isEmailVerified: 0,
+      otpEnabled: 0,
+      subscriptionTier: 'free',
+      lifetimeRoomsUsed: 0
+    });
+
+    const token = AuthService.generateSessionToken(user);
+    res.cookie(AuthService.COOKIE_NAME, token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: AuthService.MAX_AGE_MS
+    });
+
+    res.json({
+      success: true,
+      user: AuthService.sanitizeUser(user)
+    });
+  } catch (err) {
+    console.error('[Auth API] ❌ Register error:', err);
+    res.status(500).json({ error: err.message || 'Registration failed' });
+  }
+});
+
+/**
+ * Log in existing user
+ */
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const { email, password, otpCode } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({ error: 'Email and password are required.' });
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const user = UserModel.getByEmail(cleanEmail);
+    if (!user || !user.password_hash) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
+    }
+
+    const isValid = await AuthService.comparePassword(password, user.password_hash);
+    if (!isValid) {
+      return res.status(401).json({ error: 'Invalid email or password.' });
+    }
+
+    // Check if user has 2FA / OTP login security enabled
+    if (user.otp_enabled) {
+      if (!otpCode) {
+        // Trigger OTP send and prompt client for code
+        try {
+          const otp = EmailService.createOtp(cleanEmail, 'login_2fa', user.id);
+          await EmailService.sendOtpEmail(cleanEmail, otp.otpCode, 'login_2fa');
+        } catch (e) {}
+        return res.status(200).json({
+          requiresOtp: true,
+          message: 'A 6-digit verification code was sent to your email.'
+        });
+      }
+
+      const verified = EmailService.verifyOtp(cleanEmail, otpCode, 'login_2fa');
+      if (!verified) {
+        return res.status(400).json({ error: 'Invalid or expired 6-digit OTP code.' });
+      }
+    }
+
+    const token = AuthService.generateSessionToken(user);
+    res.cookie(AuthService.COOKIE_NAME, token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: AuthService.MAX_AGE_MS
+    });
+
+    res.json({
+      success: true,
+      user: AuthService.sanitizeUser(user)
+    });
+  } catch (err) {
+    console.error('[Auth API] ❌ Login error:', err);
+    res.status(500).json({ error: err.message || 'Login failed' });
+  }
+});
+
+/**
+ * 1-Click Google Sign-In / Registration
+ */
+app.post('/api/auth/google', async (req, res) => {
+  try {
+    const { email, googleId } = req.body;
+    if (!email) {
+      return res.status(400).json({ error: 'Google email is required.' });
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    let user = UserModel.getByEmail(cleanEmail);
+
+    if (!user) {
+      const userId = 'usr_' + uuidv4().replace(/-/g, '').slice(0, 12);
+      user = UserModel.create({
+        id: userId,
+        email: cleanEmail,
+        googleId: googleId || `g_${Date.now()}`,
+        role: 'user_b',
+        isEmailVerified: 1, // Pre-verified by Google
+        otpEnabled: 0,
+        subscriptionTier: 'free',
+        lifetimeRoomsUsed: 0
+      });
+    }
+
+    const token = AuthService.generateSessionToken(user);
+    res.cookie(AuthService.COOKIE_NAME, token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: AuthService.MAX_AGE_MS
+    });
+
+    res.json({
+      success: true,
+      user: AuthService.sanitizeUser(user)
+    });
+  } catch (err) {
+    console.error('[Auth API] ❌ Google auth error:', err);
+    res.status(500).json({ error: 'Google authentication failed' });
+  }
+});
+
+/**
+ * Get current logged in user profile
+ */
+app.get('/api/auth/me', (req, res) => {
+  if (!req.user) {
+    return res.json({ user: null });
+  }
+  res.json({ user: AuthService.sanitizeUser(req.user) });
+});
+
+/**
+ * Log out user
+ */
+app.post('/api/auth/logout', (req, res) => {
+  res.clearCookie(AuthService.COOKIE_NAME);
+  res.json({ success: true });
+});
+
+/**
+ * Send OTP Code (e.g. for optional 2FA setup or password reset)
+ */
+app.post('/api/auth/send-otp', async (req, res) => {
+  try {
+    const email = req.body.email || req.user?.email;
+    const purpose = req.body.purpose || 'verify_email';
+
+    if (!email) {
+      return res.status(400).json({ error: 'Email address is required.' });
+    }
+
+    const otp = EmailService.createOtp(email, purpose, req.user?.id);
+    await EmailService.sendOtpEmail(email, otp.otpCode, purpose);
+
+    res.json({
+      success: true,
+      message: `A 6-digit code has been sent to ${email}`
+    });
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Failed to send OTP code' });
+  }
+});
+
+/**
+ * Verify OTP Code
+ */
+app.post('/api/auth/verify-otp', (req, res) => {
+  try {
+    const email = req.body.email || req.user?.email;
+    const { otpCode, purpose = 'verify_email' } = req.body;
+
+    if (!email || !otpCode) {
+      return res.status(400).json({ error: 'Email and 6-digit OTP code are required.' });
+    }
+
+    const isValid = EmailService.verifyOtp(email, otpCode, purpose);
+    if (!isValid) {
+      return res.status(400).json({ error: 'Invalid or expired OTP code.' });
+    }
+
+    if (req.user) {
+      // Mark verified
+      UserModel.updateOtpSetting(req.user.id, purpose === 'enable_2fa' ? 1 : req.user.otp_enabled);
+    }
+
+    res.json({ success: true, message: 'OTP verified successfully' });
+  } catch (err) {
+    res.status(500).json({ error: 'OTP verification failed' });
+  }
+});
+
+/**
+ * Update security / 2FA settings
+ */
+app.post('/api/auth/settings', (req, res) => {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Login required' });
+  }
+
+  const { otpEnabled } = req.body;
+  const updatedUser = UserModel.updateOtpSetting(req.user.id, Boolean(otpEnabled));
+
+  res.json({
+    success: true,
+    user: AuthService.sanitizeUser(updatedUser)
+  });
+});
+
+/**
+ * Save / Update reusable signer signature
+ */
+app.post('/api/auth/saved-signature', (req, res) => {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Please log in to save your signature.' });
+  }
+
+  const { signatureData } = req.body;
+  if (!signatureData) {
+    return res.status(400).json({ error: 'Signature data is required.' });
+  }
+
+  const updatedUser = UserModel.saveSignature(req.user.id, signatureData);
+  res.json({
+    success: true,
+    user: AuthService.sanitizeUser(updatedUser)
+  });
+});
+
+// ==========================================
+// License & Monetization REST API
+// ==========================================
+
+/**
+ * Redeem an activation / voucher code
+ */
+app.post('/api/license/redeem', (req, res) => {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Please log in or register to redeem a license key.' });
+  }
+
+  const { keyCode } = req.body;
+  if (!keyCode) {
+    return res.status(400).json({ error: 'License key code is required.' });
+  }
+
+  const result = LicenseService.redeem(keyCode, req.user.id);
+  if (!result.success) {
+    return res.status(400).json({ error: result.message });
+  }
+
+  res.json({
+    success: true,
+    message: `Successfully activated ${result.key.duration_days} days of Pro access!`,
+    user: AuthService.sanitizeUser(result.user)
+  });
+});
+
+// ==========================================
+// Room Creation & Signing REST API
+// ==========================================
 
 /**
  * Public config endpoint for client base URL discovery
@@ -66,6 +380,28 @@ app.post('/api/rooms', upload.single('pdf'), async (req, res) => {
   console.log(`\n[${new Date().toISOString()}] [QuickSign API] 📥 Received POST /api/rooms request from ${req.ip}`);
 
   try {
+    // Quota & Auth Check
+    if (!req.user) {
+      if (req.file && fs.existsSync(req.file.path)) {
+        fs.unlinkSync(req.file.path);
+      }
+      return res.status(401).json({
+        error: 'LOGIN_REQUIRED',
+        message: 'Please log in or create a free account to host document rooms.'
+      });
+    }
+
+    const isPro = LicenseService.isUserPro(req.user);
+    if (!isPro && req.user.lifetime_rooms_used >= 1) {
+      if (req.file && fs.existsSync(req.file.path)) {
+        fs.unlinkSync(req.file.path);
+      }
+      return res.status(403).json({
+        error: 'QUOTA_EXCEEDED',
+        message: 'You have used your 1 free lifetime document room. Please enter an activation code to upgrade.'
+      });
+    }
+
     if (!req.file) {
       console.warn(`[QuickSign API] ⚠️ Room creation rejected: No PDF file attached`);
       return res.status(400).json({ error: 'PDF file is required' });
@@ -101,8 +437,12 @@ app.post('/api/rooms', upload.single('pdf'), async (req, res) => {
       targetPage,
       totalPages,
       adminKey,
+      hostUserId: req.user.id,
       createdAt
     });
+
+    // Increment lifetime quota counter
+    UserModel.incrementLifetimeRooms(req.user.id);
 
     const baseUrl = getPublicBaseUrl(req);
     const elapsed = Date.now() - startTime;
@@ -123,6 +463,71 @@ app.post('/api/rooms', upload.single('pdf'), async (req, res) => {
   } catch (err) {
     console.error(`[QuickSign API] ❌ Room creation error:`, err);
     res.status(500).json({ error: err.message || 'Failed to create signing room' });
+  }
+});
+
+/**
+ * List all rooms created by the logged-in host
+ */
+app.get('/api/rooms/my-rooms', (req, res) => {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Login required' });
+  }
+
+  const rooms = RoomModel.getByHostUserId(req.user.id);
+  const baseUrl = getPublicBaseUrl(req);
+
+  res.json({
+    success: true,
+    rooms: rooms.map(r => ({
+      id: r.id,
+      title: r.title,
+      originalFilename: r.original_filename,
+      targetPage: r.target_page,
+      totalPages: r.total_pages,
+      isFinalized: Boolean(r.is_finalized),
+      signatureCount: r.signature_count || 0,
+      createdAt: r.created_at,
+      shareUrl: `${baseUrl}/sign/${r.id}`,
+      manageUrl: `${baseUrl}/manage/${r.id}?key=${r.admin_key}`,
+      downloadUrl: r.is_finalized ? `${baseUrl}/api/rooms/${r.id}/download` : null
+    }))
+  });
+});
+
+/**
+ * Delete a room and permanently scrub physical files from disk
+ */
+app.delete('/api/rooms/:id', (req, res) => {
+  const room = RoomModel.getById(req.params.id);
+  if (!room) {
+    return res.status(404).json({ error: 'Signing room not found' });
+  }
+
+  // Security check: Must be room host OR provide valid admin key
+  const adminKey = req.query.key || req.headers['x-admin-key'];
+  const isOwner = req.user && req.user.id === room.host_user_id;
+  const hasKey = adminKey && adminKey === room.admin_key;
+
+  if (!isOwner && !hasKey) {
+    return res.status(403).json({ error: 'Unauthorized to delete this room' });
+  }
+
+  try {
+    // Delete files from disk
+    const roomDir = path.dirname(room.file_path);
+    if (fs.existsSync(roomDir)) {
+      fs.rmSync(roomDir, { recursive: true, force: true });
+      console.log(`[QuickSign API] 🗑️ Cleaned up disk files for Room ${room.id} at ${roomDir}`);
+    }
+
+    // Delete database records
+    RoomModel.delete(room.id);
+
+    res.json({ success: true, message: 'Document room and server files permanently deleted' });
+  } catch (err) {
+    console.error('[QuickSign API] ❌ Delete room error:', err);
+    res.status(500).json({ error: 'Failed to delete room' });
   }
 });
 
@@ -165,7 +570,7 @@ app.get('/api/rooms/:id', (req, res) => {
 });
 
 /**
- * Submit a signature for a room
+ * Submit a signature for a room (Frictionless for signers)
  */
 app.post('/api/rooms/:id/signatures', (req, res) => {
   const room = RoomModel.getById(req.params.id);
@@ -247,9 +652,12 @@ app.post('/api/rooms/:id/finalize', async (req, res) => {
   }
 
   const key = req.query.key || req.body.key;
-  if (!key || key !== room.admin_key) {
+  const isOwner = req.user && req.user.id === room.host_user_id;
+  const hasKey = key && key === room.admin_key;
+
+  if (!isOwner && !hasKey) {
     console.warn(`[QuickSign API] ⛔ Unauthorized finalize attempt on Room ${room.id}`);
-    return res.status(403).json({ error: 'Unauthorized: Invalid admin key' });
+    return res.status(403).json({ error: 'Unauthorized: Invalid admin key or login session' });
   }
 
   try {
