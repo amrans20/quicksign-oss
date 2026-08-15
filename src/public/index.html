@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QuickSign - Easy Multi-Party Parallel PDF Signing</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <!-- Load PDF.js for instant client-side page detection before upload -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
+</head>
+<body>
+
+  <header class="app-header">
+    <a href="/" class="brand">
+      <div class="brand-icon">✍️</div>
+      <span>QuickSign</span>
+      <span class="brand-badge">Self-Hosted</span>
+    </a>
+  </header>
+
+  <main class="main-container">
+    <section class="hero">
+      <h1 class="hero-title">Sign PDFs in Parallel, Not in Series.</h1>
+      <p class="hero-subtitle">Upload any multi-page PDF, share a single link, and allow everyone to jump straight to the signature page and sign simultaneously.</p>
+    </section>
+
+    <div class="card">
+      <form id="uploadForm" novalidate>
+        <div class="dropzone" id="dropzone">
+          <input type="file" id="pdfInput" accept="application/pdf">
+          <div class="dropzone-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+          </div>
+          <div class="dropzone-title">Drop your PDF document here</div>
+          <div class="dropzone-hint">Supports multi-page contracts, attendance sheets, and forms (up to 50MB)</div>
+        </div>
+
+        <div class="file-preview" id="filePreview">
+          <div class="file-info">
+            <span class="file-icon">📄</span>
+            <div>
+              <div class="file-name" id="previewFilename">filename.pdf</div>
+              <div class="file-size" id="previewDetails">Detecting pages...</div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnChangeFile">Change</button>
+        </div>
+
+        <div class="form-group" id="settingsGroup" style="display: none;">
+          <label class="form-label" for="docTitle">Document Title (Optional)</label>
+          <input type="text" class="form-input" id="docTitle" placeholder="e.g. Q3 Vendor Service Agreement">
+        </div>
+
+        <div class="form-group" id="targetPageGroup" style="display: none;">
+          <label class="form-label" for="targetPage">Designated Signature Page</label>
+          <div style="display: flex; gap: 0.75rem; align-items: center;">
+            <input type="number" class="form-input" id="targetPage" min="1" value="1" style="max-width: 140px;">
+            <span class="form-hint" id="pageHintText">Total pages: -</span>
+          </div>
+          <div class="form-hint">Signers will see a quick-jump button to navigate directly to this page.</div>
+        </div>
+
+        <!-- Upload Progress Indicator -->
+        <div class="progress-container" id="uploadProgressContainer">
+          <div class="progress-status">
+            <span id="progressStatusText">Uploading document...</span>
+            <span id="progressPercentage">0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressBarFill"></div>
+          </div>
+        </div>
+
+        <!-- Visible Error Banner -->
+        <div class="error-banner" id="uploadErrorBox"></div>
+
+        <div class="form-group" style="margin-top: 1.5rem;">
+          <button type="submit" class="btn btn-primary btn-block" id="btnSubmit" disabled>
+            <span id="btnSubmitText">Create Signing Room</span>
+            <span id="btnSubmitArrow">&rarr;</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="/js/host.js"></script>
+</body>
+</html>

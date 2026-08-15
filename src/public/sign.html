@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Sign Document - QuickSign</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/viewer.css">
+  <!-- PDF.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
+</head>
+<body class="viewer-layout">
+
+  <!-- Sticky Top Bar -->
+  <header class="viewer-topbar">
+    <div class="viewer-doc-title">
+      <span>📄</span>
+      <span id="docTitle">Loading Document...</span>
+    </div>
+
+    <div class="viewer-controls">
+      <!-- Quick Jump Button -->
+      <button type="button" class="jump-banner-btn" id="btnJumpToTarget">
+        <span>🚀 Jump to Signature Page (<span id="jumpPageNum">-</span>)</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- PDF Viewport Container -->
+  <main class="pdf-container" id="pdfContainer">
+    <div id="loadingIndicator" style="color: white; margin-top: 3rem; text-align: center;">
+      <div style="font-size: 1.5rem; margin-bottom: 0.5rem;">📄 Loading document pages...</div>
+      <div style="color: #94a3b8; font-size: 0.9rem;">High-performance virtual rendering enabled</div>
+    </div>
+  </main>
+
+  <!-- Bottom Floating Action Bar -->
+  <div class="signer-action-bar" id="signerActionBar">
+    <button type="button" class="btn btn-primary" id="btnOpenSignModal">
+      <span>✍️ Add My Signature</span>
+    </button>
+    <div id="placementGuideText" class="placement-guide-text" style="display: none;">
+      Drag your Signature
+    </div>
+    <!-- Quick 1-Tap Scale Controls -->
+    <div class="scale-controls" id="scaleControls" style="display: none;">
+      <button type="button" class="btn-scale" id="btnScaleDown" title="Make Smaller" aria-label="Make signature smaller">➖</button>
+      <span class="scale-label" id="scalePercentLabel">100%</span>
+      <button type="button" class="btn-scale" id="btnScaleUp" title="Make Larger" aria-label="Make signature larger">➕</button>
+    </div>
+    <button type="button" class="btn btn-success btn-sm" id="btnConfirmPlacement" style="display: none;">
+      <span>✓ Submit & Lock Signature</span>
+    </button>
+  </div>
+
+  <!-- Signature Pad Modal -->
+  <div class="modal-backdrop" id="signatureModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">Create Your Signature</h3>
+        <button type="button" class="modal-close" id="btnCloseModal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-group" style="margin-top: 0; margin-bottom: 0.75rem;">
+          <label class="form-label" for="signerNameInput">Your Name (Optional)</label>
+          <input type="text" class="form-input" id="signerNameInput" placeholder="e.g. John Doe (leave empty if pre-printed)">
+        </div>
+
+        <div class="form-group" style="margin-top: 0; margin-bottom: 0.75rem;">
+          <label class="form-label" for="signerTitleInput">Your Title / Role (Optional)</label>
+          <input type="text" class="form-input" id="signerTitleInput" placeholder="e.g. Operations Manager">
+        </div>
+
+        <!-- Optional Name Text Stamping Toggle (Default: unchecked / disabled) -->
+        <div class="form-group" style="margin-top: 0; margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.6rem;">
+          <input type="checkbox" id="chkShowNamePdf" style="width: 17px; height: 17px; cursor: pointer; accent-color: var(--primary);">
+          <label for="chkShowNamePdf" style="font-size: 0.85rem; color: var(--text-secondary); cursor: pointer; user-select: none; margin-bottom: 0;">
+            Print name text under signature on PDF
+          </label>
+        </div>
+
+        <div class="modal-tabs">
+          <button type="button" class="modal-tab active" id="tabDraw">Draw</button>
+          <button type="button" class="modal-tab" id="tabType">Type</button>
+          <button type="button" class="modal-tab" id="tabUpload">Upload Image</button>
+        </div>
+
+        <!-- Draw Mode -->
+        <div id="drawSection">
+          <div class="signature-canvas-container">
+            <canvas id="signatureCanvas"></canvas>
+            <span class="canvas-hint">Draw using finger, stylus, or mouse</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.5rem;">
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+              <span style="font-size: 0.8rem; color: var(--text-secondary);">Ink Color:</span>
+              <button type="button" class="color-dot active" data-color="#1e3a8a" style="width: 22px; height: 22px; border-radius: 50%; background: #1e3a8a; border: 2px solid white; box-shadow: 0 0 0 2px #2563eb; cursor: pointer;"></button>
+              <button type="button" class="color-dot" data-color="#0f172a" style="width: 22px; height: 22px; border-radius: 50%; background: #0f172a; border: 2px solid white; cursor: pointer;"></button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnClearCanvas">Clear</button>
+          </div>
+        </div>
+
+        <!-- Type Mode -->
+        <div id="typeSection" style="display: none;">
+          <div class="type-signature-preview" id="typePreview">
+            Your Signature
+          </div>
+        </div>
+
+        <!-- Upload Mode -->
+        <div id="uploadSection" style="display: none;">
+          <!-- Empty Dropzone State -->
+          <div class="upload-dropzone" id="uploadDropzone">
+            <input type="file" id="signFileInput" accept="image/png, image/jpeg, image/jpg, image/webp" style="display: none;">
+            <div class="dropzone-icon">🖼️</div>
+            <div class="dropzone-text">
+              <strong>Click to browse</strong> or drag & drop signature image
+            </div>
+            <div class="dropzone-hint">Supports PNG, JPG, JPEG, WEBP (Max 10MB)</div>
+          </div>
+
+          <!-- Active Uploaded Preview State -->
+          <div class="upload-preview-card" id="uploadPreviewCard" style="display: none;">
+            <div class="upload-preview-box">
+              <img id="uploadPreviewImg" src="" alt="Uploaded Signature Preview" class="upload-preview-img">
+            </div>
+            <div class="upload-controls-row">
+              <label class="upload-transparency-toggle" title="Makes white/light paper background transparent">
+                <input type="checkbox" id="chkRemoveWhiteBg" checked style="accent-color: var(--primary); cursor: pointer;">
+                <span>Remove White Background</span>
+              </label>
+              <div style="display: flex; gap: 0.5rem;">
+                <button type="button" class="btn btn-secondary btn-sm" id="btnChangeUpload">Change</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnRemoveUpload" style="color: #ef4444;">Remove</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btnCancelModal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btnApplySignature">Use This Signature</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="/js/signaturePad.js"></script>
+  <script src="/js/viewer.js"></script>
+</body>
+</html>

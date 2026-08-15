@@ -1,0 +1,182 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'http';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { PDFDocument } from 'pdf-lib';
+import app from '../src/server.js';
+import { UPLOADS_DIR } from '../src/config.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+let server;
+let port;
+let baseUrl;
+
+test.before(async () => {
+  // Start server on dynamic available port
+  server = http.createServer(app);
+  await new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      port = server.address().port;
+      baseUrl = `http://127.0.0.1:${port}`;
+      resolve();
+    });
+  });
+});
+
+test.after(async () => {
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('Browser Test 1: Host Landing Page Loads with Assets & Meta', async () => {
+  const res = await fetch(`${baseUrl}/`);
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.ok(html.includes('QuickSign'), 'Must contain QuickSign branding');
+  assert.ok(html.includes('id="dropzone"'), 'Must have drag-and-drop file upload zone');
+  assert.ok(html.includes('id="targetPage"'), 'Must have target page input');
+  assert.ok(html.includes('novalidate'), 'Form must have novalidate to allow client-side handling');
+  assert.ok(html.includes('id="uploadProgressContainer"'), 'Must have live upload progress container');
+  assert.ok(html.includes('id="uploadErrorBox"'), 'Must have error banner');
+  
+  // Verify CSS stylesheet link loads 200 OK
+  const cssRes = await fetch(`${baseUrl}/css/style.css`);
+  assert.equal(cssRes.status, 200);
+  const css = await cssRes.text();
+  assert.ok(css.includes('--primary'), 'Design system CSS variables loaded');
+  assert.ok(css.includes('.progress-container'), 'Progress bar styles loaded');
+});
+
+test('Browser Test 2: Host Uploads 15-Page PDF & Sets Target Page 12', async () => {
+  // 1. Create a mock 15-page document
+  const pdfDoc = await PDFDocument.create();
+  for (let i = 1; i <= 15; i++) {
+    const page = pdfDoc.addPage([595, 842]);
+  }
+  const pdfBytes = await pdfDoc.save();
+
+  // Create multipart boundary payload manually or using Blob/FormData
+  const formData = new FormData();
+  const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+  formData.append('pdf', blob, 'Service_Agreement_15_Pages.pdf');
+  formData.append('title', 'Annual Service Agreement');
+  formData.append('targetPage', '12');
+
+  const uploadRes = await fetch(`${baseUrl}/api/rooms`, {
+    method: 'POST',
+    body: formData
+  });
+
+  assert.equal(uploadRes.status, 200);
+  const roomData = await uploadRes.json();
+  assert.equal(roomData.success, true);
+  assert.equal(roomData.targetPage, 12);
+  assert.equal(roomData.totalPages, 15);
+  assert.ok(roomData.roomId.startsWith('room_'));
+  assert.ok(roomData.adminKey.startsWith('adm_'));
+
+  // Test Admin Management Page
+  const managePageRes = await fetch(`${baseUrl}/manage/${roomData.roomId}?key=${roomData.adminKey}`);
+  assert.equal(managePageRes.status, 200);
+  const manageHtml = await managePageRes.text();
+  assert.ok(manageHtml.includes('Signatures Collected'));
+
+  // Test Signer Page
+  const signPageRes = await fetch(`${baseUrl}/sign/${roomData.roomId}`);
+  assert.equal(signPageRes.status, 200);
+  const signHtml = await signPageRes.text();
+  assert.ok(signHtml.includes('Jump to Signature Page'));
+  assert.ok(signHtml.includes('Your Name (Optional)'), 'Modal has optional name input');
+  assert.ok(signHtml.includes('chkShowNamePdf'), 'Modal has show name toggle');
+  assert.ok(signHtml.includes('scaleControls'), 'Action bar has scale controls');
+  assert.ok(signHtml.includes('btnScaleDown') && signHtml.includes('btnScaleUp'), 'Action bar has scale up/down buttons');
+  assert.ok(signHtml.includes('id="tabUpload"'), 'Modal has Upload Image tab');
+  assert.ok(signHtml.includes('id="uploadSection"'), 'Modal has Upload Section');
+  assert.ok(signHtml.includes('id="uploadDropzone"'), 'Modal has Upload dropzone');
+  assert.ok(signHtml.includes('id="signFileInput"'), 'Modal has file input for PNG/JPG');
+  assert.ok(signHtml.includes('id="chkRemoveWhiteBg"'), 'Modal has remove white background toggle');
+
+  // Verify Raw PDF Stream Endpoint for PDF.js
+  const pdfStreamRes = await fetch(`${baseUrl}/api/rooms/${roomData.roomId}/pdf`);
+  assert.equal(pdfStreamRes.status, 200);
+  const receivedBuffer = await pdfStreamRes.arrayBuffer();
+  assert.ok(receivedBuffer.byteLength > 0);
+  assert.equal(receivedBuffer.byteLength, pdfBytes.byteLength);
+
+  // Test Simultaneous Parallel Signatures on Page 12
+  const dummySignaturePng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+  // Signer 1: Alice Johnson (with optional name text stamping = false, default)
+  const sig1Res = await fetch(`${baseUrl}/api/rooms/${roomData.roomId}/signatures`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      signerName: 'Alice Johnson',
+      signerTitle: 'Lead Architect',
+      page: 12,
+      xRatio: 0.20,
+      yRatio: 0.70,
+      widthRatio: 0.25,
+      heightRatio: 0.08,
+      showName: false,
+      signatureData: dummySignaturePng
+    })
+  });
+  assert.equal(sig1Res.status, 200);
+  const sig1Data = await sig1Res.json();
+  assert.equal(sig1Data.success, true);
+  assert.equal(sig1Data.signature.signerName, 'Alice Johnson');
+  assert.equal(sig1Data.signature.showName, false);
+
+  // Signer 2: Anonymous Signer (no name provided)
+  const sig2Res = await fetch(`${baseUrl}/api/rooms/${roomData.roomId}/signatures`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      signerName: '',
+      signerTitle: '',
+      page: 12,
+      xRatio: 0.60,
+      yRatio: 0.70,
+      widthRatio: 0.25,
+      heightRatio: 0.08,
+      signatureData: dummySignaturePng
+    })
+  });
+  assert.equal(sig2Res.status, 200);
+  const sig2Data = await sig2Res.json();
+  assert.equal(sig2Data.success, true);
+  assert.equal(sig2Data.signature.signerName, 'Signer');
+
+  // Verify Live Roster Data
+  const roomStateRes = await fetch(`${baseUrl}/api/rooms/${roomData.roomId}`);
+  const roomState = await roomStateRes.json();
+  assert.equal(roomState.signatures.length, 2);
+
+  // Host Finalizes Document
+  const finalizeRes = await fetch(`${baseUrl}/api/rooms/${roomData.roomId}/finalize`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ key: roomData.adminKey })
+  });
+  assert.equal(finalizeRes.status, 200);
+  const finalizeData = await finalizeRes.json();
+  assert.equal(finalizeData.success, true);
+  assert.ok(finalizeData.downloadUrl.includes('/download'));
+
+  // Download and verify finalized PDF
+  const downloadRes = await fetch(`${baseUrl}/api/rooms/${roomData.roomId}/download`);
+  assert.equal(downloadRes.status, 200);
+  const downloadedBytes = await downloadRes.arrayBuffer();
+  const finalizedDoc = await PDFDocument.load(downloadedBytes);
+  assert.equal(finalizedDoc.getPageCount(), 15, 'Final PDF must preserve all 15 pages');
+
+  // Cleanup test room directory
+  const testRoomDir = path.join(UPLOADS_DIR, roomData.roomId);
+  fs.rmSync(testRoomDir, { recursive: true, force: true });
+});
