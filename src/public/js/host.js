@@ -1,4 +1,4 @@
-// Host upload handling with comprehensive debug logging & live progress tracking
+// QuickSign Host Controller & Auth UI Integration
 const dropzone = document.getElementById('dropzone');
 const pdfInput = document.getElementById('pdfInput');
 const filePreview = document.getElementById('filePreview');
@@ -21,11 +21,58 @@ const progressPercentage = document.getElementById('progressPercentage');
 const progressBarFill = document.getElementById('progressBarFill');
 const uploadErrorBox = document.getElementById('uploadErrorBox');
 
+// Nav & Auth Elements
+const navGuest = document.getElementById('navGuest');
+const navUser = document.getElementById('navUser');
+const navUserEmail = document.getElementById('navUserEmail');
+const navPlanPill = document.getElementById('navPlanPill');
+const btnOpenLogin = document.getElementById('btnOpenLogin');
+const btnOpenRegister = document.getElementById('btnOpenRegister');
+const btnOpenAccount = document.getElementById('btnOpenAccount');
+const btnLogout = document.getElementById('btnLogout');
+const quotaBanner = document.getElementById('quotaBanner');
+const quotaBannerText = document.getElementById('quotaBannerText');
+const btnBannerUpgrade = document.getElementById('btnBannerUpgrade');
+
+// Auth Modal
+const authModal = document.getElementById('authModal');
+const btnCloseAuthModal = document.getElementById('btnCloseAuthModal');
+const tabLogin = document.getElementById('tabLogin');
+const tabRegister = document.getElementById('tabRegister');
+const authForm = document.getElementById('authForm');
+const authEmail = document.getElementById('authEmail');
+const authPassword = document.getElementById('authPassword');
+const passwordHint = document.getElementById('passwordHint');
+const otpGroup = document.getElementById('otpGroup');
+const authOtpCode = document.getElementById('authOtpCode');
+const authErrorBox = document.getElementById('authErrorBox');
+const btnAuthSubmit = document.getElementById('btnAuthSubmit');
+const btnAuthSubmitText = document.getElementById('btnAuthSubmitText');
+const btnGoogleAuth = document.getElementById('btnGoogleAuth');
+
+// Account Modal
+const accountModal = document.getElementById('accountModal');
+const btnCloseAccountModal = document.getElementById('btnCloseAccountModal');
+const accountModalEmail = document.getElementById('accountModalEmail');
+const accountModalPlan = document.getElementById('accountModalPlan');
+const accountModalRoomsUsed = document.getElementById('accountModalRoomsUsed');
+const licenseKeyInput = document.getElementById('licenseKeyInput');
+const btnRedeemKey = document.getElementById('btnRedeemKey');
+const licenseErrorBox = document.getElementById('licenseErrorBox');
+const chkOtpEnabled = document.getElementById('chkOtpEnabled');
+
+// My Rooms Dashboard
+const myRoomsCard = document.getElementById('myRoomsCard');
+const myRoomsList = document.getElementById('myRoomsList');
+const btnRefreshRooms = document.getElementById('btnRefreshRooms');
+
+let currentUser = null;
+let currentAuthMode = 'login'; // 'login' or 'register'
 let selectedFile = null;
 let detectedTotalPages = 1;
 let isSubmitting = false;
 
-console.log('[QuickSign Host] Script loaded. Ready for document selection.');
+console.log('[QuickSign Host] Controller initialized.');
 
 function showToast(message, duration = 3500) {
   if (!toast) return;
@@ -52,6 +99,366 @@ function clearError() {
   }
 }
 
+// ==========================================
+// Authentication & Session Management
+// ==========================================
+
+async function checkSession() {
+  try {
+    const res = await fetch('/api/auth/me');
+    const data = await res.json();
+    currentUser = data.user;
+    updateUserNav();
+    if (currentUser) {
+      loadMyRooms();
+    }
+  } catch (err) {
+    console.warn('[QuickSign] Session check error:', err);
+  }
+}
+
+function updateUserNav() {
+  if (currentUser) {
+    navGuest.style.display = 'none';
+    navUser.style.display = 'flex';
+    navUserEmail.textContent = currentUser.email;
+
+    if (currentUser.isProActive) {
+      navPlanPill.textContent = 'PRO';
+      navPlanPill.className = 'plan-pill pro';
+      quotaBanner.style.display = 'flex';
+      quotaBanner.className = 'quota-banner pro';
+      const daysLeft = Math.max(0, Math.ceil((new Date(currentUser.expiresAt) - new Date()) / (24 * 60 * 60 * 1000)));
+      quotaBannerText.textContent = `👑 Pro Plan Active — Unlimited Documents (${daysLeft} day${daysLeft === 1 ? '' : 's'} remaining)`;
+      btnBannerUpgrade.style.display = 'none';
+    } else {
+      navPlanPill.textContent = 'FREE';
+      navPlanPill.className = 'plan-pill free';
+      quotaBanner.style.display = 'flex';
+      if (currentUser.lifetimeRoomsUsed >= 1) {
+        quotaBanner.className = 'quota-banner warning';
+        quotaBannerText.textContent = `🔒 1 Free Lifetime Room Used. Upgrade to create unlimited rooms.`;
+        btnBannerUpgrade.style.display = 'inline-flex';
+      } else {
+        quotaBanner.className = 'quota-banner';
+        quotaBannerText.textContent = `✨ 1 Free Lifetime Starter Room Available`;
+        btnBannerUpgrade.style.display = 'none';
+      }
+    }
+  } else {
+    navGuest.style.display = 'flex';
+    navUser.style.display = 'none';
+    quotaBanner.style.display = 'none';
+    myRoomsCard.style.display = 'none';
+  }
+}
+
+function openAuthModal(mode = 'login') {
+  currentAuthMode = mode;
+  authErrorBox.style.display = 'none';
+  otpGroup.style.display = 'none';
+  authOtpCode.value = '';
+
+  if (mode === 'login') {
+    tabLogin.classList.add('active');
+    tabRegister.classList.remove('active');
+    btnAuthSubmitText.textContent = 'Sign In';
+    passwordHint.style.display = 'none';
+  } else {
+    tabRegister.classList.add('active');
+    tabLogin.classList.remove('active');
+    btnAuthSubmitText.textContent = 'Create Free Account';
+    passwordHint.style.display = 'block';
+  }
+
+  authModal.classList.add('active');
+}
+
+function closeAuthModal() {
+  authModal.classList.remove('active');
+}
+
+function openAccountModal() {
+  if (!currentUser) return;
+  accountModalEmail.textContent = currentUser.email;
+  accountModalRoomsUsed.textContent = `${currentUser.lifetimeRoomsUsed} room(s)`;
+  
+  if (currentUser.isProActive) {
+    const daysLeft = Math.max(0, Math.ceil((new Date(currentUser.expiresAt) - new Date()) / (24 * 60 * 60 * 1000)));
+    accountModalPlan.textContent = `👑 Pro Plan (${daysLeft} days left)`;
+    accountModalPlan.style.color = 'var(--success)';
+  } else {
+    accountModalPlan.textContent = '🆓 Free Tier';
+    accountModalPlan.style.color = 'var(--text-secondary)';
+  }
+
+  chkOtpEnabled.checked = Boolean(currentUser.otpEnabled);
+  licenseErrorBox.style.display = 'none';
+  licenseKeyInput.value = '';
+  accountModal.classList.add('active');
+}
+
+function closeAccountModal() {
+  accountModal.classList.remove('active');
+}
+
+// Modal Event Listeners
+btnOpenLogin.addEventListener('click', () => openAuthModal('login'));
+btnOpenRegister.addEventListener('click', () => openAuthModal('register'));
+btnCloseAuthModal.addEventListener('click', closeAuthModal);
+btnOpenAccount.addEventListener('click', openAccountModal);
+btnCloseAccountModal.addEventListener('click', closeAccountModal);
+btnBannerUpgrade.addEventListener('click', openAccountModal);
+
+tabLogin.addEventListener('click', () => openAuthModal('login'));
+tabRegister.addEventListener('click', () => openAuthModal('register'));
+
+btnLogout.addEventListener('click', async () => {
+  await fetch('/api/auth/logout', { method: 'POST' });
+  currentUser = null;
+  updateUserNav();
+  showToast('Logged out successfully');
+});
+
+// Auth Form Submit (Login / Register)
+authForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  authErrorBox.style.display = 'none';
+
+  const email = authEmail.value.trim();
+  const password = authPassword.value;
+  const otpCode = authOtpCode.value.trim();
+
+  btnAuthSubmit.disabled = true;
+  btnAuthSubmitText.textContent = 'Processing...';
+
+  try {
+    const endpoint = currentAuthMode === 'login' ? '/api/auth/login' : '/api/auth/register';
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, otpCode: otpCode || undefined })
+    });
+
+    const data = await res.json();
+
+    if (res.ok && data.requiresOtp) {
+      // 2FA code required
+      otpGroup.style.display = 'block';
+      authErrorBox.textContent = 'Please enter the 6-digit code sent to your email.';
+      authErrorBox.style.display = 'block';
+      authErrorBox.style.background = '#eff6ff';
+      authErrorBox.style.borderColor = '#bfdbfe';
+      authErrorBox.style.color = '#1d4ed8';
+      btnAuthSubmit.disabled = false;
+      btnAuthSubmitText.textContent = 'Verify Code & Sign In';
+      return;
+    }
+
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Authentication failed');
+    }
+
+    currentUser = data.user;
+    updateUserNav();
+    closeAuthModal();
+    loadMyRooms();
+    showToast(currentAuthMode === 'login' ? 'Signed in successfully!' : 'Account created successfully!');
+  } catch (err) {
+    authErrorBox.textContent = err.message;
+    authErrorBox.style.display = 'block';
+    authErrorBox.style.background = '#fef2f2';
+    authErrorBox.style.borderColor = '#fecaca';
+    authErrorBox.style.color = '#b91c1c';
+  } finally {
+    btnAuthSubmit.disabled = false;
+    btnAuthSubmitText.textContent = currentAuthMode === 'login' ? 'Sign In' : 'Create Free Account';
+  }
+});
+
+// 1-Click Google Sign-In Simulation / Integration
+btnGoogleAuth.addEventListener('click', async () => {
+  const promptEmail = prompt('Enter your Google Account email for instant sign-in:');
+  if (!promptEmail) return;
+
+  try {
+    const res = await fetch('/api/auth/google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: promptEmail })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Google sign-in failed');
+
+    currentUser = data.user;
+    updateUserNav();
+    closeAuthModal();
+    loadMyRooms();
+    showToast('Signed in with Google!');
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+// Redeem License Key
+btnRedeemKey.addEventListener('click', async () => {
+  const keyCode = licenseKeyInput.value.trim();
+  if (!keyCode) return;
+
+  btnRedeemKey.disabled = true;
+  btnRedeemKey.textContent = '...';
+  licenseErrorBox.style.display = 'none';
+
+  try {
+    const res = await fetch('/api/license/redeem', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keyCode })
+    });
+    const data = await res.json();
+
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Invalid or expired key');
+    }
+
+    currentUser = data.user;
+    updateUserNav();
+    openAccountModal();
+    showToast(`🎉 ${data.message}`);
+  } catch (err) {
+    licenseErrorBox.textContent = err.message;
+    licenseErrorBox.style.display = 'block';
+  } finally {
+    btnRedeemKey.disabled = false;
+    btnRedeemKey.textContent = 'Redeem';
+  }
+});
+
+// Toggle OTP Setting
+chkOtpEnabled.addEventListener('change', async () => {
+  try {
+    const res = await fetch('/api/auth/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ otpEnabled: chkOtpEnabled.checked })
+    });
+    const data = await res.json();
+    if (res.ok && data.user) {
+      currentUser = data.user;
+      showToast(currentUser.otpEnabled ? '🛡️ OTP Login Security ENABLED' : 'OTP Login Security Disabled');
+    }
+  } catch (e) {
+    console.error('Failed to update OTP setting', e);
+  }
+});
+
+// ==========================================
+// My Document Rooms Dashboard & Deletion
+// ==========================================
+
+async function loadMyRooms() {
+  if (!currentUser) return;
+  myRoomsCard.style.display = 'block';
+
+  try {
+    const res = await fetch('/api/rooms/my-rooms');
+    const data = await res.json();
+
+    if (!res.ok || !data.success || data.rooms.length === 0) {
+      myRoomsList.innerHTML = `
+        <div style="text-align: center; padding: 2rem 1rem; color: var(--text-secondary);">
+          <div style="font-size: 2rem; margin-bottom: 0.5rem;">📄</div>
+          <div style="font-weight: 600;">No documents uploaded yet</div>
+          <div style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem;">Drop a multi-page PDF above to invite signers.</div>
+        </div>
+      `;
+      return;
+    }
+
+    myRoomsList.innerHTML = data.rooms.map(room => {
+      const statusHtml = room.isFinalized
+        ? '<span class="status-chip" style="background: var(--success-light); color: var(--success);">🟢 Sealed & Ready</span>'
+        : (room.signatureCount > 0
+          ? `<span class="status-chip" style="background: #eff6ff; color: #1d4ed8;">🔵 ${room.signatureCount} Signature(s)</span>`
+          : '<span class="status-chip" style="background: var(--bg-muted); color: var(--text-secondary);">🟡 Draft (0 signed)</span>');
+
+      const downloadBtn = room.isFinalized
+        ? `<a href="${room.downloadUrl}" class="btn btn-success btn-sm" download>📥 Download PDF</a>`
+        : '';
+
+      return `
+        <div class="room-card" id="card-${room.id}">
+          <div class="room-info">
+            <div class="room-name">${escapeHtml(room.title)}</div>
+            <div class="room-meta">
+              <span>📄 Page ${room.targetPage} of ${room.totalPages}</span>
+              <span>•</span>
+              <span>${statusHtml}</span>
+            </div>
+          </div>
+          <div class="room-actions">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="copySignerLink('${room.shareUrl}', this)">📋 Copy Link</button>
+            <a href="${room.manageUrl}" class="btn btn-primary btn-sm">👁️ Manage</a>
+            ${downloadBtn}
+            <button type="button" class="btn btn-danger btn-sm" onclick="confirmDeleteRoom('${room.id}', '${escapeHtml(room.title)}')">🗑️</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    console.error('Failed to load my rooms', err);
+    myRoomsList.innerHTML = '<p style="color: var(--danger); text-align: center;">Failed to load rooms.</p>';
+  }
+}
+
+window.copySignerLink = function(url, btnElement) {
+  navigator.clipboard.writeText(url).then(() => {
+    const origText = btnElement.textContent;
+    btnElement.textContent = '✅ Copied!';
+    btnElement.style.background = 'var(--success-light)';
+    btnElement.style.color = 'var(--success)';
+    setTimeout(() => {
+      btnElement.textContent = origText;
+      btnElement.style.background = '';
+      btnElement.style.color = '';
+    }, 2000);
+  });
+};
+
+window.confirmDeleteRoom = async function(roomId, roomTitle) {
+  const confirmed = confirm(`Are you sure you want to permanently delete "${roomTitle}"?\n\nThis will scrub the PDF file, all placed signatures, and final documents from the server disk.`);
+  if (!confirmed) return;
+
+  try {
+    const res = await fetch(`/api/rooms/${roomId}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to delete room');
+
+    showToast('Room and server files deleted permanently.');
+    const el = document.getElementById(`card-${roomId}`);
+    if (el) el.remove();
+    loadMyRooms();
+  } catch (err) {
+    alert(err.message);
+  }
+};
+
+btnRefreshRooms.addEventListener('click', loadMyRooms);
+
+function escapeHtml(str) {
+  return (str || '').replace(/[&<>'"]/g, tag => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    "'": '&#39;',
+    '"': '&quot;'
+  }[tag] || tag));
+}
+
+// ==========================================
+// Document Upload & Quota Enforcement
+// ==========================================
+
 // Drag and drop listeners
 ['dragenter', 'dragover'].forEach(eventName => {
   dropzone.addEventListener(eventName, (e) => {
@@ -68,21 +475,18 @@ function clearError() {
 });
 
 dropzone.addEventListener('drop', (e) => {
-  console.log('[QuickSign Host] File dropped into dropzone.');
   if (e.dataTransfer.files && e.dataTransfer.files[0]) {
     handleFileSelected(e.dataTransfer.files[0]);
   }
 });
 
 pdfInput.addEventListener('change', (e) => {
-  console.log('[QuickSign Host] File input changed.');
   if (e.target.files && e.target.files[0]) {
     handleFileSelected(e.target.files[0]);
   }
 });
 
 btnChangeFile.addEventListener('click', () => {
-  console.log('[QuickSign Host] Change file clicked.');
   pdfInput.value = '';
   selectedFile = null;
   filePreview.classList.remove('active');
@@ -96,11 +500,6 @@ btnChangeFile.addEventListener('click', () => {
 
 async function handleFileSelected(file) {
   clearError();
-  console.log('[QuickSign Host] File selected:', {
-    name: file.name,
-    size: file.size,
-    type: file.type
-  });
 
   if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
     showError('Please select a valid PDF file (.pdf extension).');
@@ -122,45 +521,50 @@ async function handleFileSelected(file) {
   settingsGroup.style.display = 'block';
   targetPageGroup.style.display = 'block';
 
-  // Set default document title based on filename
   if (!docTitleInput.value.trim()) {
     docTitleInput.value = file.name.replace(/\.pdf$/i, '');
   }
 
-  // Extract page count using PDF.js client-side
   try {
-    console.log('[QuickSign Host] Reading PDF arrayBuffer to detect total pages...');
     const arrayBuffer = await file.arrayBuffer();
-    
     if (typeof pdfjsLib !== 'undefined') {
       const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
       const pdfDoc = await loadingTask.promise;
       detectedTotalPages = pdfDoc.numPages;
-      console.log(`[QuickSign Host] PDF page count detected: ${detectedTotalPages}`);
 
       targetPageInput.max = detectedTotalPages;
-      // Default to last page (common for contracts / sign-offs)
       targetPageInput.value = detectedTotalPages;
       pageHintText.textContent = `Total pages: ${detectedTotalPages}`;
       previewDetails.textContent = `${sizeMB} MB • ${detectedTotalPages} page${detectedTotalPages > 1 ? 's' : ''}`;
     } else {
-      console.warn('[QuickSign Host] PDF.js not loaded on client; fallback to server detection');
       pageHintText.textContent = 'Page count will be verified on server';
       targetPageInput.value = 1;
     }
   } catch (err) {
-    console.warn('[QuickSign Host] Client-side page detection fallback:', err);
     pageHintText.textContent = 'Page count will be verified on server';
     targetPageInput.value = 1;
   }
 
   btnSubmit.disabled = false;
-  console.log('[QuickSign Host] "Create Signing Room" button is now ENABLED.');
 }
 
 async function performRoomCreation() {
   if (isSubmitting) return;
   clearError();
+
+  // If not logged in, prompt user to log in or register
+  if (!currentUser) {
+    openAuthModal('register');
+    showToast('Please sign in or create an account to create a signing room.');
+    return;
+  }
+
+  // If free quota exceeded, open account upgrade modal
+  if (!currentUser.isProActive && currentUser.lifetimeRoomsUsed >= 1) {
+    openAccountModal();
+    showError('You have used your 1 free lifetime starter document room. Please redeem a license key to upgrade.');
+    return;
+  }
 
   if (!selectedFile) {
     showError('No PDF document selected. Please select a PDF first.');
@@ -170,30 +574,21 @@ async function performRoomCreation() {
   const targetPageVal = parseInt(targetPageInput.value, 10) || 1;
   const docTitleVal = docTitleInput.value.trim() || selectedFile.name.replace(/\.pdf$/i, '');
 
-  console.log('[QuickSign Host] Starting room creation with payload:', {
-    fileName: selectedFile.name,
-    fileSize: selectedFile.size,
-    title: docTitleVal,
-    targetPage: targetPageVal
-  });
-
   isSubmitting = true;
   btnSubmit.disabled = true;
   btnSubmitText.innerHTML = '<span class="spinner"></span> Creating Signing Room...';
   if (btnSubmitArrow) btnSubmitArrow.style.display = 'none';
 
-  // Show progress bar
   uploadProgressContainer.style.display = 'block';
   progressBarFill.style.width = '0%';
   progressPercentage.textContent = '0%';
-  progressStatusText.textContent = `Uploading ${selectedFile.name} (${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB)...`;
+  progressStatusText.textContent = `Uploading ${selectedFile.name}...`;
 
   const formData = new FormData();
   formData.append('pdf', selectedFile);
   formData.append('title', docTitleVal);
   formData.append('targetPage', targetPageVal.toString());
 
-  // Use XMLHttpRequest for accurate upload progress
   const xhr = new XMLHttpRequest();
   xhr.open('POST', '/api/rooms', true);
 
@@ -202,7 +597,6 @@ async function performRoomCreation() {
       const percent = Math.round((event.loaded / event.total) * 100);
       progressBarFill.style.width = `${percent}%`;
       progressPercentage.textContent = `${percent}%`;
-      console.log(`[QuickSign Host] Upload progress: ${percent}%`);
       if (percent >= 100) {
         progressStatusText.textContent = 'Processing PDF vectors & generating room...';
       }
@@ -210,45 +604,46 @@ async function performRoomCreation() {
   };
 
   xhr.onload = () => {
-    console.log(`[QuickSign Host] Server responded with HTTP status ${xhr.status}`);
     let responseData = null;
     try {
       responseData = JSON.parse(xhr.responseText);
-    } catch (e) {
-      console.error('[QuickSign Host] Non-JSON server response:', xhr.responseText);
+    } catch (e) {}
+
+    if (xhr.status === 401) {
+      openAuthModal('login');
+      showError(responseData?.message || 'Please log in to host document rooms.');
+      resetSubmitButton();
+      return;
+    }
+
+    if (xhr.status === 403 && responseData?.error === 'QUOTA_EXCEEDED') {
+      openAccountModal();
+      showError(responseData.message);
+      resetSubmitButton();
+      return;
     }
 
     if (xhr.status >= 200 && xhr.status < 300 && responseData && responseData.success) {
-      console.log('[QuickSign Host] Room created successfully:', responseData);
       progressBarFill.style.width = '100%';
       progressPercentage.textContent = '100%';
       progressStatusText.textContent = 'Room ready! Redirecting to dashboard...';
 
-      // Redirect to manage URL
       setTimeout(() => {
         window.location.href = responseData.manageUrl;
       }, 300);
     } else {
-      const errMsg = (responseData && responseData.error) ? responseData.error : `Server returned error (${xhr.status}: ${xhr.statusText || 'Unknown'})`;
-      console.error('[QuickSign Host] Failed to create room:', errMsg);
+      const errMsg = (responseData && responseData.error) ? responseData.error : `Server returned error (${xhr.status})`;
       showError(errMsg);
       resetSubmitButton();
     }
   };
 
   xhr.onerror = () => {
-    console.error('[QuickSign Host] Network error during upload');
-    showError('Network error or connection lost. Please check your internet connection and try again.');
+    showError('Network error or connection lost. Please try again.');
     resetSubmitButton();
   };
 
-  xhr.ontimeout = () => {
-    console.error('[QuickSign Host] Upload request timed out');
-    showError('Upload request timed out. If your PDF is large, please try again.');
-    resetSubmitButton();
-  };
-
-  xhr.timeout = 60000; // 60-second timeout
+  xhr.timeout = 60000;
   xhr.send(formData);
 }
 
@@ -259,16 +654,16 @@ function resetSubmitButton() {
   if (btnSubmitArrow) btnSubmitArrow.style.display = 'inline';
 }
 
-// Attach both submit and button click listeners
 uploadForm.addEventListener('submit', (e) => {
   e.preventDefault();
-  console.log('[QuickSign Host] Form submit event captured.');
   performRoomCreation();
 });
 
-btnSubmit.addEventListener('click', (e) => {
-  console.log('[QuickSign Host] Submit button clicked directly.');
+btnSubmit.addEventListener('click', () => {
   if (!isSubmitting && !btnSubmit.disabled) {
     performRoomCreation();
   }
 });
+
+// Run initial session check
+checkSession();

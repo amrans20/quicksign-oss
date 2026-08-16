@@ -130,6 +130,26 @@ btnFinalize.addEventListener('click', async () => {
   }
 });
 
+const btnDeleteRoom = document.getElementById('btnDeleteRoom');
+
+if (btnDeleteRoom) {
+  btnDeleteRoom.addEventListener('click', async () => {
+    const confirmDelete = confirm('Are you sure you want to permanently delete this document room?\n\nThis will scrub the original PDF, all signatures, and final sealed documents from the server disk.');
+    if (!confirmDelete) return;
+
+    try {
+      const res = await fetch(`/api/rooms/${roomId}?key=${adminKey}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to delete room');
+
+      alert('Room and server files have been permanently deleted.');
+      window.location.href = '/';
+    } catch (err) {
+      alert(err.message || 'Error deleting room');
+    }
+  });
+}
+
 function escapeHtml(str) {
   return (str || '').replace(/[&<>"']/g, m => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'

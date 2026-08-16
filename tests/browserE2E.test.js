@@ -53,6 +53,14 @@ test('Browser Test 1: Host Landing Page Loads with Assets & Meta', async () => {
 });
 
 test('Browser Test 2: Host Uploads 15-Page PDF & Sets Target Page 12', async () => {
+  // 0. Register and authenticate host
+  const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: `browser_host_${Date.now()}@example.com`, password: 'Password123!' })
+  });
+  const cookieHeader = regRes.headers.get('set-cookie');
+
   // 1. Create a mock 15-page document
   const pdfDoc = await PDFDocument.create();
   for (let i = 1; i <= 15; i++) {
@@ -69,6 +77,7 @@ test('Browser Test 2: Host Uploads 15-Page PDF & Sets Target Page 12', async () 
 
   const uploadRes = await fetch(`${baseUrl}/api/rooms`, {
     method: 'POST',
+    headers: { Cookie: cookieHeader },
     body: formData
   });
 
