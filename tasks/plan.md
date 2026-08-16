@@ -1,54 +1,56 @@
-# Implementation Plan: High-DPI / Retina Crisp PDF Rendering
+# Implementation Plan: Ultra-Crisp High-Fidelity PDF & Mobile Readability
 
-Eliminate PDF blurring on mobile and desktop by upgrading the PDF.js canvas rendering pipeline in QuickSign with a High-DPI (Retina/DPR) double-buffered viewport architecture.
+Eliminate blocky pixelation (from nearest-neighbor sampling) and resolution loss on landscape slides (from low baseScale compression) by establishing a minimum $2.5\times$ hardware rasterization floor, restoring GPU subpixel anti-aliasing, and adding a 1-tap "Fit Width" mobile reading preset.
 
 ## User Review Required
 
 > [!NOTE]
-> - **Zero Distortion:** Canvas dimensions are decoupled into internal hardware bitmap resolution (`cssViewport * DPR`) and CSS display size (`cssViewport`).
-> - **Performance Balance:** Device Pixel Ratio is smartly capped between `2.0` and `2.5` to prevent excess GPU RAM usage on ultra-high-density mobile screens while ensuring 100% crisp vector sharpness.
-> - **Coordinate Precision:** All signer coordinate calculations (`x%`, `y%`, `width%`, `height%`) remain based on CSS layout dimensions and are completely unaffected by internal DPR scaling.
+> - **Anti-Aliasing Restoration:** Removing `image-rendering: crisp-edges` fixes the blocky pixelation and jagged staircase edges shown in Image 2.
+> - **Resolution Floor (2.5x Minimum):** Guarantees that embedded terminal screenshots, small monospace fonts, and tables retain 100% native vector detail even when compressed into a 360px mobile viewport (Image 3).
+> - **Fit Width Preset:** Adds a convenient 1-tap toggle for mobile signers to immediately expand wide landscape slides to full reading width with smooth horizontal panning.
 
 ---
 
 ## Proposed Changes
 
-### Phase 1: High-DPI Canvas Rendering Engine
-
-#### [MODIFY] [`src/public/js/viewer.js`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/src/public/js/viewer.js)
-- Implement HiDPI resolution scaling in `renderDocumentPages()` and `applyZoom()`:
-  - Calculate `dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5)`.
-  - Decouple `renderViewport` (`scale * dpr`) for canvas drawing from `cssViewport` for DOM dimensions.
-  - Set `canvas.width = renderViewport.width` and `canvas.height = renderViewport.height`.
-  - Set `canvas.style.width = cssViewport.width + 'px'` and `canvas.style.height = cssViewport.height + 'px'`.
-  - Pass `renderViewport` to `page.render({ canvasContext: context, viewport: renderViewport })`.
+### Phase 1: Canvas Pipeline & Anti-Aliasing Fix
 
 #### [MODIFY] [`src/public/css/viewer.css`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/src/public/css/viewer.css)
-- Add canvas rendering optimizations (`image-rendering: -webkit-optimize-contrast; image-rendering: crisp-edges;`) for sharp downsampling.
+- Remove `image-rendering: -webkit-optimize-contrast` and `crisp-edges` from `.pdf-canvas` to restore GPU bicubic downsampling and eliminate blocky pixel artifacts.
+- Update `.viewer-zoom-hud` styles to accommodate `Fit Page` and `Fit Width` controls cleanly on mobile.
+
+#### [MODIFY] [`src/public/js/viewer.js`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/src/public/js/viewer.js)
+- Implement `minRenderScale = 2.5` resolution floor in `renderDocumentPages()` and `applyZoom()`.
+- Add `btnZoomFitWidth` listener to snap landscape slides to natural 100% reading scale.
+- Maintain exact mathematical coordinate tracking on `cssViewport` for signature placement.
+
+#### [MODIFY] [`src/public/sign.html`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/src/public/sign.html)
+- Add `btnZoomFitWidth` ("Width") button to floating Zoom HUD.
 
 ---
 
-### Phase 2: Automated Testing & Verification
+### Phase 2: Automated Testing & Documentation
 
 #### [MODIFY] [`tests/browserE2E.test.js`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/tests/browserE2E.test.js)
-- Verify HiDPI canvas properties and CSS styles.
-- Run full test suite with `npm test` to ensure 100% pass rate.
+- Update test assertions for enhanced Zoom HUD and high-res rendering pipeline.
+- Run `npm test` and verify 100% pass rate (9/9 suites).
 
 #### [MODIFY] [`PROJECT_KNOWLEDGE.md`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/PROJECT_KNOWLEDGE.md) & [`CHANGELOG.md`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/CHANGELOG.md)
-- Document High-DPI canvas rendering architecture.
+- Update architecture documentation and changelog.
 
 ---
 
 ## Verification Plan
 
 ### Automated Tests
-- Run complete test suite:
+- Execute full test runner:
   ```powershell
   npm test
   ```
 - All 9 test suites must pass (100%).
 
-### Manual Verification
-- Open `/sign/room_xxx` in Chrome DevTools using mobile device emulation (e.g. Pixel 7 / iPhone 14 Pro with DPR 3.0).
-- Zoom in to 150% and 200%.
-- Inspect small text, tables, and signatures to confirm crystal-clear, razor-sharp vector curves without any blur.
+### Visual / Manual Verification
+- Compare rendering output against Image-1:
+  1. Terminal font edges are smooth, dark navy background is clean, text has no pixel blocks.
+  2. Mobile viewport at "Fit Width" renders text at readable size with smooth horizontal pan.
+  3. Signature placement is accurate across all zoom levels.

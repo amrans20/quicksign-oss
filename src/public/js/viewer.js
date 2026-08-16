@@ -102,10 +102,12 @@
   const btnZoomOut = document.getElementById('btnZoomOut');
   const btnZoomReset = document.getElementById('btnZoomReset');
   const btnZoomFit = document.getElementById('btnZoomFit');
+  const btnZoomFitWidth = document.getElementById('btnZoomFitWidth');
 
   let baseScale = 1.0;
   let currentZoom = 1.0;
-  const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5);
+  const dpr = Math.max(window.devicePixelRatio || 1, 2);
+  const minRenderScale = 2.5; // Guaranteed minimum resolution floor for crystal-sharp text
 
   function calculateBaseScale(firstPageWidth = 595) {
     const availableWidth = Math.max(320, window.innerWidth - 32);
@@ -113,7 +115,7 @@
   }
 
   async function applyZoom(newZoom) {
-    currentZoom = Math.max(0.6, Math.min(3.0, Math.round(newZoom * 100) / 100));
+    currentZoom = Math.max(0.5, Math.min(3.0, Math.round(newZoom * 100) / 100));
     if (btnZoomReset) {
       btnZoomReset.textContent = `${Math.round(currentZoom * 100)}%`;
     }
@@ -123,8 +125,11 @@
       if (!pageObj || !pageObj.page) continue;
 
       const page = pageObj.page;
-      const cssViewport = page.getViewport({ scale: baseScale * currentZoom });
-      const renderViewport = page.getViewport({ scale: baseScale * currentZoom * dpr });
+      const cssScale = baseScale * currentZoom;
+      const renderScale = Math.max(cssScale * dpr, minRenderScale * Math.min(1.0, currentZoom));
+
+      const cssViewport = page.getViewport({ scale: cssScale });
+      const renderViewport = page.getViewport({ scale: renderScale });
 
       pageObj.wrapper.style.width = `${Math.floor(cssViewport.width)}px`;
       pageObj.wrapper.style.height = `${Math.floor(cssViewport.height)}px`;
@@ -164,6 +169,14 @@
       const unscaled = firstPage.getViewport({ scale: 1.0 });
       calculateBaseScale(unscaled.width);
       applyZoom(1.0);
+      showToast('Fitted to Page');
+    });
+  }
+  if (btnZoomFitWidth) {
+    btnZoomFitWidth.addEventListener('click', () => {
+      baseScale = 1.0;
+      applyZoom(1.0);
+      showToast('Zoomed to Full Reading Width');
     });
   }
 
@@ -174,8 +187,11 @@
 
     for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
       const page = await pdfDoc.getPage(pageNum);
-      const cssViewport = page.getViewport({ scale: baseScale * currentZoom });
-      const renderViewport = page.getViewport({ scale: baseScale * currentZoom * dpr });
+      const cssScale = baseScale * currentZoom;
+      const renderScale = Math.max(cssScale * dpr, minRenderScale * Math.min(1.0, currentZoom));
+
+      const cssViewport = page.getViewport({ scale: cssScale });
+      const renderViewport = page.getViewport({ scale: renderScale });
 
       const pageWrapper = document.createElement('div');
       pageWrapper.className = `pdf-page-wrapper page-${pageNum}`;
