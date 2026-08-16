@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [1.0.2] - 2026-08-16
 
 ### Added
+- **High-DPI / Retina Crisp PDF Rendering:** Upgraded the PDF.js rendering pipeline with a double-buffered viewport architecture that scales internal canvas bitmaps by `window.devicePixelRatio` (capped at 2.5x) and applies contrast optimizations, completely eliminating blur on mobile and high-resolution screens.
 - **Mobile PDF Viewer Zoom Controls & Touch Panning:** Added a floating Zoom HUD (`[-] 100% [+] [Fit]`) allowing signers on phones to zoom up to 300% and pan horizontally (`overflow-x: auto; -webkit-overflow-scrolling: touch;`) across wide documents.
 - **Mobile Pinch-to-Zoom Viewport Support:** Updated `<meta name="viewport">` in `sign.html` to `maximum-scale=3.0, user-scalable=yes`.
 - **Cloudflare-Aware 30-Minute IP Lockout:** Defends against brute-force login attempts by tracking failed logins per client IP (`cf-connecting-ip` / `x-forwarded-for`). Blocks IP for 30 minutes (`HTTP 429 Too Many Requests`) after 10 consecutive failed attempts. Cleared immediately on successful login.
