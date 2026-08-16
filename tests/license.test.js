@@ -146,3 +146,55 @@ test('License & Quota API: 1 Lifetime Free Room, Upgrade with License Key, and P
   const checkRes = await fetch(`${baseUrl}/api/rooms/${room1Id}`);
   assert.strictEqual(checkRes.status, 404);
 });
+
+test('License & Quota API: 365-Day Annual Pro License Key Generation & Stacking Expiration Arithmetic', async () => {
+  const userEmail = `annual_user_${Date.now()}@example.com`;
+  const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: userEmail, password: 'AnnualPassword123!' })
+  });
+  assert.strictEqual(regRes.status, 200);
+  const cookieHeader = regRes.headers.get('set-cookie');
+
+  // 1. Generate a 365-Day Pro License Key ($20 Tier)
+  const annualKey = LicenseService.generateKey({ durationDays: 365, tier: 'pro' });
+  assert.ok(annualKey.key_code.includes('365D'), 'Key code must include 365D tag');
+
+  // 2. Redeem the 365-Day Key
+  const redeemRes = await fetch(`${baseUrl}/api/license/redeem`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookieHeader
+    },
+    body: JSON.stringify({ keyCode: annualKey.key_code })
+  });
+  const redeemData = await redeemRes.json();
+  assert.strictEqual(redeemRes.status, 200);
+  assert.strictEqual(redeemData.success, true);
+  assert.strictEqual(redeemData.user.isProActive, true);
+  
+  // Verify expiration date is approximately 365 days in future (+/- 2 days)
+  const expiryDate = new Date(redeemData.user.expiresAt);
+  const daysUntilExpiry = (expiryDate - Date.now()) / (1000 * 60 * 60 * 24);
+  assert.ok(daysUntilExpiry >= 363 && daysUntilExpiry <= 366, `Expiry should be ~365 days, got ${daysUntilExpiry}`);
+
+  // 3. Stacking: Redeem another 30-Day Key on top
+  const monthlyKey = LicenseService.generateKey({ durationDays: 30, tier: 'pro' });
+  const stackRes = await fetch(`${baseUrl}/api/license/redeem`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookieHeader
+    },
+    body: JSON.stringify({ keyCode: monthlyKey.key_code })
+  });
+  const stackData = await stackRes.json();
+  assert.strictEqual(stackRes.status, 200);
+  assert.strictEqual(stackData.success, true);
+
+  const stackedExpiry = new Date(stackData.user.expiresAt);
+  const stackedDays = (stackedExpiry - Date.now()) / (1000 * 60 * 60 * 24);
+  assert.ok(stackedDays >= 393 && stackedDays <= 396, `Stacked expiry should be ~395 days, got ${stackedDays}`);
+});

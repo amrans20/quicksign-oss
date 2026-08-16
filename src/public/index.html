@@ -18,6 +18,10 @@
     </a>
 
     <div class="nav-actions" id="navActions">
+      <a href="mailto:support@example.com?subject=QuickSign%20Support%20Inquiry" class="support-badge" id="headerSupportBadge">
+        <span>💬 Support</span>
+      </a>
+
       <!-- Guest State -->
       <div id="navGuest">
         <button type="button" class="btn btn-secondary btn-sm" id="btnOpenLogin">Sign In</button>
@@ -118,8 +122,15 @@
       </div>
       <div class="room-list" id="myRoomsList">
         <p style="color: var(--text-muted); font-size: 0.9rem; text-align: center; padding: 1.5rem 0;">Loading your rooms...</p>
-      </div>
     </div>
+    
+    <!-- Footer -->
+    <footer style="margin-top: 3rem; padding: 1.5rem 0; text-align: center; border-top: 1px solid var(--border); font-size: 0.825rem; color: var(--text-secondary); display: flex; flex-direction: column; align-items: center; gap: 0.4rem;">
+      <div style="font-weight: 600; color: var(--text-primary);">QuickSign • Zero-Friction Multi-Party PDF Signing</div>
+      <div>
+        Questions or custom team licensing? <a href="mailto:support@example.com?subject=QuickSign%20Inquiry" style="color: var(--primary); text-decoration: none; font-weight: 600;">support@example.com</a>
+      </div>
+    </footer>
   </main>
 
   <!-- Auth Modal (Sign In / Register) -->
@@ -181,7 +192,7 @@
       <button type="button" class="modal-close" id="btnCloseAccountModal">&times;</button>
       <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 1rem;">My Account</h3>
 
-      <div style="background: var(--bg-muted); border-radius: var(--radius-md); padding: 1rem; margin-bottom: 1.5rem;">
+      <div style="background: var(--bg-muted); border-radius: var(--radius-md); padding: 1rem; margin-bottom: 1.25rem;">
         <div style="font-size: 0.85rem; color: var(--text-secondary);">Email</div>
         <div style="font-weight: 700; font-size: 1rem; color: var(--text-primary);" id="accountModalEmail">-</div>
         
@@ -194,6 +205,43 @@
             <div style="font-size: 0.85rem; color: var(--text-secondary);">Rooms Used</div>
             <div style="font-weight: 700; font-size: 0.95rem;" id="accountModalRoomsUsed">0</div>
           </div>
+        </div>
+      </div>
+        
+      <!-- Pro Concierge Pricing Card -->
+      <div class="pricing-card-container">
+        <div class="pricing-card-header">
+          <div class="pricing-badge">⭐ Upgrade to Pro</div>
+          <span style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600;">Founder Concierge</span>
+        </div>
+
+        <div class="pricing-tiers" id="pricingTierSelector" role="radiogroup" aria-label="Pro Subscription Options">
+          <div class="pricing-tier-option" data-tier="monthly" id="tierMonthly" role="radio" tabindex="0" aria-checked="false" aria-label="Monthly Pass 5 dollars for 30 days">
+            <div class="tier-name">Monthly Pass</div>
+            <div class="tier-price"><span class="currency">$</span>5<span class="period"> / 30d</span></div>
+            <div class="tier-desc">Short-term batch signing</div>
+          </div>
+
+          <div class="pricing-tier-option recommended selected" data-tier="annual" id="tierAnnual" role="radio" tabindex="0" aria-checked="true" aria-label="Annual Pro 20 dollars per year, save 66 percent best value">
+            <div class="tier-ribbon">SAVE 66% • BEST VALUE</div>
+            <div class="tier-name">Annual Pro</div>
+            <div class="tier-price"><span class="currency">$</span>20<span class="period"> / year</span></div>
+            <div class="tier-desc">Unlimited rooms ($1.67/mo)</div>
+          </div>
+        </div>
+
+        <div class="pricing-features">
+          <div class="pricing-feature-item"><span>✓</span> Unlimited Document Rooms</div>
+          <div class="pricing-feature-item"><span>✓</span> Unlimited Parallel Signers</div>
+          <div class="pricing-feature-item"><span>✓</span> Zero OTP Gate on Rooms</div>
+          <div class="pricing-feature-item"><span>✓</span> High-DPI Vector Export</div>
+        </div>
+
+        <a href="mailto:support@example.com?subject=[QuickSign%20Pro]%20License%20Key%20Order" class="btn btn-success btn-block" id="btnBuyProMailto" style="text-decoration: none; text-align: center; justify-content: center; font-weight: 700; gap: 0.5rem;">
+          <span>📧 Get Pro License (PayPal / Transfer)</span>
+        </a>
+        <div style="font-size: 0.72rem; color: var(--text-secondary); text-align: center; margin-top: 0.4rem;">
+          Pay via PayPal / Bank $\to$ Receive activation key $\to$ Redeem below
         </div>
       </div>
 

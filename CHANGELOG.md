@@ -5,6 +5,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [1.0.3] - 2026-08-16
+
+### Added
+- **Concierge Pro Licensing Model ($5/mo, $20/yr):** Introduced transparent dual pricing comparison ($5 for 30-Day pass vs. $20 for Annual Pro with 66% savings) powered by direct founder email concierge (`support@example.com`) for manual payment processing via PayPal, Bank Transfer, or e-Wallets.
+- **Smart Dynamic `mailto:` Pre-Fill:** Integrated dynamic email link generation in the Host Dashboard and Quota dialogs that automatically detects the authenticated user's email, selected plan, and pre-populates the order request message.
+- **Quota Limit Pro Upgrade Interception:** When a free user uses their 1 lifetime starter room, a dedicated upgrade prompt provides direct 1-tap ordering and key redemption actions.
+- **Signer Viral Upsell & Global Support Links:** Updated the signer completion dialog with Pro hosting upsell and added global support contact badges (`support@example.com`) across navigation and footer components.
+- **365-Day License Arithmetic & Automated Tests:** Validated annual 365-day Pro license generation (`node scripts/generate_key.js --days 365 --tier pro`) and instant redemption.
+
+---
+
 ## [1.0.2] - 2026-08-16
 
 ### Added

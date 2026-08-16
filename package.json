@@ -1,6 +1,6 @@
 {
   "name": "quicksign",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Multi-Party Parallel PDF Signer with Cloudflare Quick Tunnel support",
   "main": "src/server.js",
   "type": "module",

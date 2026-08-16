@@ -1,56 +1,127 @@
-# Implementation Plan: Ultra-Crisp High-Fidelity PDF & Mobile Readability
+# Implementation Plan: QuickSign v1.0.3 — Concierge Pro Licensing ($5/mo, $20/yr) & Founder Support
 
-Eliminate blocky pixelation (from nearest-neighbor sampling) and resolution loss on landscape slides (from low baseScale compression) by establishing a minimum $2.5\times$ hardware rasterization floor, restoring GPU subpixel anti-aliasing, and adding a 1-tap "Fit Width" mobile reading preset.
-
-## User Review Required
-
-> [!NOTE]
-> - **Anti-Aliasing Restoration:** Removing `image-rendering: crisp-edges` fixes the blocky pixelation and jagged staircase edges shown in Image 2.
-> - **Resolution Floor (2.5x Minimum):** Guarantees that embedded terminal screenshots, small monospace fonts, and tables retain 100% native vector detail even when compressed into a 360px mobile viewport (Image 3).
-> - **Fit Width Preset:** Adds a convenient 1-tap toggle for mobile signers to immediately expand wide landscape slides to full reading width with smooth horizontal panning.
+Provide a seamless manual monetization and founder support channel for QuickSign, introducing transparent dual pricing ($5/month vs. $20/year with 66% savings), smart pre-filled `mailto:` links to `support@example.com` with user account details, quota limit upgrade prompts, and full 365-day offline Pro key redemption.
 
 ---
 
-## Proposed Changes
+## Architecture Decisions
 
-### Phase 1: Canvas Pipeline & Anti-Aliasing Fix
-
-#### [MODIFY] [`src/public/css/viewer.css`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/src/public/css/viewer.css)
-- Remove `image-rendering: -webkit-optimize-contrast` and `crisp-edges` from `.pdf-canvas` to restore GPU bicubic downsampling and eliminate blocky pixel artifacts.
-- Update `.viewer-zoom-hud` styles to accommodate `Fit Page` and `Fit Width` controls cleanly on mobile.
-
-#### [MODIFY] [`src/public/js/viewer.js`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/src/public/js/viewer.js)
-- Implement `minRenderScale = 2.5` resolution floor in `renderDocumentPages()` and `applyZoom()`.
-- Add `btnZoomFitWidth` listener to snap landscape slides to natural 100% reading scale.
-- Maintain exact mathematical coordinate tracking on `cssViewport` for signature placement.
-
-#### [MODIFY] [`src/public/sign.html`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/src/public/sign.html)
-- Add `btnZoomFitWidth` ("Width") button to floating Zoom HUD.
+1. **Zero-API Manual Concierge Model:** Avoids complex PayPal Business REST API overhead and merchant tax requirements. Relies on direct email communication with `support@example.com` for payments via PayPal Personal / Bank Transfer / e-Wallets.
+2. **Offline Key Generation as Single Source of Truth:** Uses the existing cryptographic key generator (`scripts/generate_key.js`) for both 30-day (`QS-PRO-30D-...`) and 365-day (`QS-PRO-365D-...`) Pro vouchers.
+3. **Smart `mailto:` Dynamic Pre-Fill:** Detects user account email and plan choice ($5/mo or $20/yr) in the client JS and generates URL-encoded email links to streamline ordering.
+4. **Preserved Invariants:** Zero changes to Document Signer (User B) 100% login-free & OTP-free signing experience.
 
 ---
 
-### Phase 2: Automated Testing & Documentation
+## Task Breakdown
 
-#### [MODIFY] [`tests/browserE2E.test.js`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/tests/browserE2E.test.js)
-- Update test assertions for enhanced Zoom HUD and high-res rendering pipeline.
-- Run `npm test` and verify 100% pass rate (9/9 suites).
+### Phase 1: Foundation & Design Tokens
 
-#### [MODIFY] [`PROJECT_KNOWLEDGE.md`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/PROJECT_KNOWLEDGE.md) & [`CHANGELOG.md`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/CHANGELOG.md)
-- Update architecture documentation and changelog.
+#### Task 1: Version Bump & Centralized Configuration (v1.0.3)
+- **Description:** Bump project version to `1.0.3` in `package.json`, update `CHANGELOG.md`, and add centralized constants (`SUPPORT_EMAIL`, `PRICE_MONTHLY`, `PRICE_ANNUAL`) in `src/config.js`.
+- **Acceptance Criteria:**
+  - `package.json` has `"version": "1.0.3"`.
+  - `src/config.js` exports `SUPPORT_EMAIL = 'support@example.com'`, `PRICE_MONTHLY = 5`, `PRICE_ANNUAL = 20`.
+  - `CHANGELOG.md` contains a curated `[1.0.3]` section.
+- **Verification:** `npm test` runs cleanly.
+- **Dependencies:** None
+- **Files touched:**
+  - `package.json`
+  - `CHANGELOG.md`
+  - `src/config.js`
+- **Estimated Scope:** XS (3 files)
+
+#### Task 2: Pricing Cards & Support Badge CSS Tokens
+- **Description:** Implement responsive, accessible CSS styling for the Pro pricing comparison card, best-value ribbon, tier toggle, and support badges in `src/public/css/style.css`.
+- **Acceptance Criteria:**
+  - Responsive layout for `.pricing-card-container`, `.pricing-tiers`, `.pricing-tier-option.recommended`, `.tier-ribbon`.
+  - Clean styling for `.support-badge` and pre-filled email button.
+- **Verification:** Inspect styling across mobile and desktop viewport sizes.
+- **Dependencies:** Task 1
+- **Files touched:**
+  - `src/public/css/style.css`
+- **Estimated Scope:** S (1 file)
 
 ---
 
-## Verification Plan
+### Checkpoint 1: Foundation Complete
+- [ ] Version `1.0.3` configured in `package.json` and `CHANGELOG.md`.
+- [ ] CSS tokens and layout classes ready.
+- [ ] Automated tests pass (`npm test`).
 
-### Automated Tests
-- Execute full test runner:
-  ```powershell
-  npm test
-  ```
-- All 9 test suites must pass (100%).
+---
 
-### Visual / Manual Verification
-- Compare rendering output against Image-1:
-  1. Terminal font edges are smooth, dark navy background is clean, text has no pixel blocks.
-  2. Mobile viewport at "Fit Width" renders text at readable size with smooth horizontal pan.
-  3. Signature placement is accurate across all zoom levels.
+### Phase 2: Host Dashboard & Quota Interception
+
+#### Task 3: Host Dashboard "My Account" Pricing UI & Smart Mailto
+- **Description:** Add the Pro pricing comparison card ($5/mo vs $20/yr) inside the "My Account" modal (`#accountModal`) in `src/public/index.html` and wire `src/public/js/host.js` to dynamically generate pre-filled `mailto:` links containing the logged-in user's email and chosen plan.
+- **Acceptance Criteria:**
+  - "My Account" modal shows the dual pricing card ($5/mo vs $20/yr with "Save 66%" badge).
+  - Clicking "Get Pro License" opens pre-filled email to `support@example.com` with user's QuickSign email and plan selection.
+  - License key redemption input is retained directly underneath for code entry.
+- **Verification:** Open `index.html`, log in, open Account modal, test clicking the button and switching plan options.
+- **Dependencies:** Task 2
+- **Files touched:**
+  - `src/public/index.html`
+  - `src/public/js/host.js`
+- **Estimated Scope:** S (2 files)
+
+#### Task 4: Quota Limit Interception & Global Support Links
+- **Description:** Enhance the room creation quota error handling in `src/public/js/host.js` and `src/public/index.html` so when a free host exhausts their 1 starter room, they receive an actionable Pro upgrade prompt linking to the contact form. Add global support links to navbar and footer.
+- **Acceptance Criteria:**
+  - Exhausted quota error presents direct CTA to upgrade or contact `support@example.com`.
+  - Header and footer include a clean `Need Help? Contact support@example.com` link.
+- **Verification:** Attempt creating a 2nd room on a free account and verify upgrade prompt appears.
+- **Dependencies:** Task 3
+- **Files touched:**
+  - `src/public/index.html`
+  - `src/public/js/host.js`
+- **Estimated Scope:** S (2 files)
+
+---
+
+### Checkpoint 2: Host Dashboard & Quota Flow Complete
+- [ ] Account modal has pricing comparison card with dynamic email pre-fill.
+- [ ] Quota exhaustion shows upgrade prompt instead of a dead end.
+- [ ] Header and footer display founder support contact.
+
+---
+
+### Phase 3: Signer Upsell & Document Management
+
+#### Task 5: Signer Completion Modal Upsell & Support Contact
+- **Description:** Update the completion dialog in `src/public/sign.html` to inform signers (User B) that their signature is safe, with an upsell option to start hosting with 1 free starter room or get Pro at $20/year via founder email. Add support contact link to `src/public/manage.html`.
+- **Acceptance Criteria:**
+  - `sign.html` completion modal offers "Start with 1 Free Document" and "Contact for Pro ($20/yr)".
+  - `manage.html` header/footer includes support contact link.
+- **Verification:** Open `/sign/:roomId`, submit a signature, and verify completion modal content and support links.
+- **Dependencies:** Task 4
+- **Files touched:**
+  - `src/public/sign.html`
+  - `src/public/manage.html`
+- **Estimated Scope:** S (2 files)
+
+---
+
+### Phase 4: Automated Testing & Verification
+
+#### Task 6: 365-Day License Arithmetic & E2E Browser Tests
+- **Description:** Update `tests/license.test.js` to verify 365-day Pro license generation (`--days 365`) and redemption arithmetic. Update `tests/browserE2E.test.js` to test presence of pricing cards, mailto URL formats, and support contact links.
+- **Acceptance Criteria:**
+  - `tests/license.test.js` verifies 365-day key redemption sets `expires_at` ~1 year into future and unlocks room creation.
+  - `tests/browserE2E.test.js` verifies pricing tiers ($5/mo, $20/yr) and support links on `index.html`, `sign.html`, and `manage.html`.
+  - Full test suite passes: `npm test` (100% pass rate).
+- **Verification:** Run `npm test` and ensure all test suites pass.
+- **Dependencies:** Task 5
+- **Files touched:**
+  - `tests/license.test.js`
+  - `tests/browserE2E.test.js`
+  - `PROJECT_KNOWLEDGE.md`
+- **Estimated Scope:** M (3 files)
+
+---
+
+## Checkpoint: Final Release Verification (v1.0.3)
+- [ ] All 6 atomic tasks completed.
+- [ ] `npm test` runs with 100% pass rate.
+- [ ] Git status clean, ready for release tagging `v1.0.3`.

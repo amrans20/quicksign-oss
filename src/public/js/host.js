@@ -61,6 +61,32 @@ const btnRedeemKey = document.getElementById('btnRedeemKey');
 const licenseErrorBox = document.getElementById('licenseErrorBox');
 const chkOtpEnabled = document.getElementById('chkOtpEnabled');
 
+// Pro Concierge Pricing Elements
+const btnBuyProMailto = document.getElementById('btnBuyProMailto');
+const tierMonthly = document.getElementById('tierMonthly');
+const tierAnnual = document.getElementById('tierAnnual');
+let selectedPricingTier = 'annual';
+
+function generateProMailtoUrl(userEmail, selectedTier = 'annual') {
+  const planText = selectedTier === 'annual'
+    ? 'Annual Pro ($20 / Year - 365 Days) [Save 66%]'
+    : 'Monthly Pass ($5 / 30 Days)';
+
+  const subject = encodeURIComponent('[QuickSign Pro] License Key Order');
+  const emailToUse = userEmail || (currentUser ? currentUser.email : '');
+  const body = encodeURIComponent(
+    `Hi Amran,\n\nI would like to upgrade to QuickSign Pro:\n- Selected Plan: ${planText}\n- My QuickSign Account Email: ${emailToUse || '(Please enter your account email here)'}\n- Preferred Payment Method: PayPal / Bank Transfer\n\nPlease send me your transfer details so I can complete the payment and receive my activation key.\n\nThank you!`
+  );
+
+  return `mailto:support@example.com?subject=${subject}&body=${body}`;
+}
+
+function updatePricingMailtoLink() {
+  if (!btnBuyProMailto) return;
+  const email = currentUser ? currentUser.email : '';
+  btnBuyProMailto.href = generateProMailtoUrl(email, selectedPricingTier);
+}
+
 // Free Room Email OTP Modal Elements
 const roomOtpModal = document.getElementById('roomOtpModal');
 const btnCloseRoomOtpModal = document.getElementById('btnCloseRoomOtpModal');
@@ -205,11 +231,48 @@ function openAccountModal() {
   chkOtpEnabled.checked = Boolean(currentUser.otpEnabled);
   licenseErrorBox.style.display = 'none';
   licenseKeyInput.value = '';
+  updatePricingMailtoLink();
   accountModal.classList.add('active');
 }
 
 function closeAccountModal() {
   accountModal.classList.remove('active');
+}
+
+// Pricing Tier Selection (Keyboard & Click Accessible)
+function selectPricingTier(tier) {
+  selectedPricingTier = tier;
+  if (tier === 'monthly') {
+    tierMonthly.classList.add('selected');
+    tierMonthly.setAttribute('aria-checked', 'true');
+    tierAnnual.classList.remove('selected');
+    tierAnnual.setAttribute('aria-checked', 'false');
+  } else {
+    tierAnnual.classList.add('selected');
+    tierAnnual.setAttribute('aria-checked', 'true');
+    tierMonthly.classList.remove('selected');
+    tierMonthly.setAttribute('aria-checked', 'false');
+  }
+  updatePricingMailtoLink();
+}
+
+if (tierMonthly && tierAnnual) {
+  tierMonthly.addEventListener('click', () => selectPricingTier('monthly'));
+  tierAnnual.addEventListener('click', () => selectPricingTier('annual'));
+
+  tierMonthly.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      selectPricingTier('monthly');
+    }
+  });
+
+  tierAnnual.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      selectPricingTier('annual');
+    }
+  });
 }
 
 // Modal Event Listeners
@@ -629,7 +692,7 @@ async function performRoomCreation(otpCode = '') {
   // If free quota exceeded, open account upgrade modal
   if (!currentUser.isProActive && currentUser.lifetimeRoomsUsed >= 1) {
     openAccountModal();
-    showError('You have used your 1 free lifetime starter document room. Please redeem a license key to upgrade.');
+    showError('Free starter quota reached (1 lifetime room). Upgrade to QuickSign Pro ($20/year or $5/month) or contact support@example.com.');
     return;
   }
 

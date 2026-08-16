@@ -212,6 +212,12 @@ CREATE INDEX IF NOT EXISTS idx_signatures_room_id ON signatures(room_id);
 - Automatically parses `ROOT_DIR/.env` on server startup into `process.env`.
 - `.env` and `*.env` are excluded from git via `.gitignore`.
 
+### F. Concierge Pro Licensing Model ($5/mo, $20/yr) & Founder Support (`v1.0.3`)
+- **Pricing Strategy:** Transparent dual pricing ($5 / 30-Day Pass vs. $20 / Annual Pro with 66% discount at $1.67/mo).
+- **Manual Concierge Flow:** Zero-API, zero-overhead manual payment workflow. Users click 1-tap smart `mailto:` links pre-populated with their account email and desired plan to contact `support@example.com` for payments via PayPal Personal, Bank Transfer, or e-Wallets.
+- **Offline Key Generation:** Admin fulfills orders using `node scripts/generate_key.js --days 365 --tier pro` (or `--days 30`). Keys (`QS-PRO-365D-XXXX-YYYY`) are redeemed in 1 click under My Account.
+- **Signer Upsell & Support Touchpoints:** Viral upsell dialog on `sign.html` for signers (User B) converting to Pro hosts, quota exhaustion upgrade prompt on `index.html`, and global support badges (`support@example.com`) across navigation and footers.
+
 ---
 
 ## 8. Signature Creation Modes in Modal
