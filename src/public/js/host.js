@@ -61,6 +61,16 @@ const btnRedeemKey = document.getElementById('btnRedeemKey');
 const licenseErrorBox = document.getElementById('licenseErrorBox');
 const chkOtpEnabled = document.getElementById('chkOtpEnabled');
 
+// Free Room Email OTP Modal Elements
+const roomOtpModal = document.getElementById('roomOtpModal');
+const btnCloseRoomOtpModal = document.getElementById('btnCloseRoomOtpModal');
+const roomOtpTargetEmail = document.getElementById('roomOtpTargetEmail');
+const roomOtpForm = document.getElementById('roomOtpForm');
+const roomOtpInput = document.getElementById('roomOtpInput');
+const roomOtpErrorBox = document.getElementById('roomOtpErrorBox');
+const btnResendRoomOtp = document.getElementById('btnResendRoomOtp');
+const btnConfirmRoomOtp = document.getElementById('btnConfirmRoomOtp');
+
 // My Rooms Dashboard
 const myRoomsCard = document.getElementById('myRoomsCard');
 const myRoomsList = document.getElementById('myRoomsList');
@@ -548,7 +558,64 @@ async function handleFileSelected(file) {
   btnSubmit.disabled = false;
 }
 
-async function performRoomCreation() {
+function openRoomOtpModal(email) {
+  if (!roomOtpModal) return;
+  if (roomOtpTargetEmail) roomOtpTargetEmail.textContent = email || currentUser?.email || 'your email';
+  if (roomOtpInput) roomOtpInput.value = '';
+  if (roomOtpErrorBox) {
+    roomOtpErrorBox.textContent = '';
+    roomOtpErrorBox.style.display = 'none';
+  }
+  roomOtpModal.classList.add('active');
+  setTimeout(() => roomOtpInput?.focus(), 100);
+}
+
+function closeRoomOtpModal() {
+  if (roomOtpModal) roomOtpModal.classList.remove('active');
+}
+
+if (btnCloseRoomOtpModal) {
+  btnCloseRoomOtpModal.addEventListener('click', closeRoomOtpModal);
+}
+
+if (btnResendRoomOtp) {
+  btnResendRoomOtp.addEventListener('click', async () => {
+    btnResendRoomOtp.disabled = true;
+    btnResendRoomOtp.textContent = 'Sending...';
+    try {
+      const res = await fetch('/api/auth/send-room-otp', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to resend code');
+      showToast('✉️ 6-Digit code sent to your email!');
+    } catch (e) {
+      if (roomOtpErrorBox) {
+        roomOtpErrorBox.textContent = e.message;
+        roomOtpErrorBox.style.display = 'block';
+      }
+    } finally {
+      btnResendRoomOtp.disabled = false;
+      btnResendRoomOtp.textContent = 'Resend Code';
+    }
+  });
+}
+
+if (roomOtpForm) {
+  roomOtpForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const code = roomOtpInput.value.trim();
+    if (!code || code.length < 6) {
+      if (roomOtpErrorBox) {
+        roomOtpErrorBox.textContent = 'Please enter a valid 6-digit code.';
+        roomOtpErrorBox.style.display = 'block';
+      }
+      return;
+    }
+    closeRoomOtpModal();
+    performRoomCreation(code);
+  });
+}
+
+async function performRoomCreation(otpCode = '') {
   if (isSubmitting) return;
   clearError();
 
@@ -588,6 +655,9 @@ async function performRoomCreation() {
   formData.append('pdf', selectedFile);
   formData.append('title', docTitleVal);
   formData.append('targetPage', targetPageVal.toString());
+  if (otpCode) {
+    formData.append('otpCode', otpCode);
+  }
 
   const xhr = new XMLHttpRequest();
   xhr.open('POST', '/api/rooms', true);
@@ -616,6 +686,13 @@ async function performRoomCreation() {
       return;
     }
 
+    if (xhr.status === 403 && responseData?.requiresOtp) {
+      uploadProgressContainer.style.display = 'none';
+      openRoomOtpModal(responseData.email || currentUser?.email);
+      resetSubmitButton();
+      return;
+    }
+
     if (xhr.status === 403 && responseData?.error === 'QUOTA_EXCEEDED') {
       openAccountModal();
       showError(responseData.message);
@@ -628,12 +705,24 @@ async function performRoomCreation() {
       progressPercentage.textContent = '100%';
       progressStatusText.textContent = 'Room ready! Redirecting to dashboard...';
 
+      if (currentUser) {
+        currentUser.isEmailVerified = 1;
+      }
+
       setTimeout(() => {
         window.location.href = responseData.manageUrl;
       }, 300);
     } else {
-      const errMsg = (responseData && responseData.error) ? responseData.error : `Server returned error (${xhr.status})`;
-      showError(errMsg);
+      const errMsg = (responseData && responseData.error) ? responseData.error : (responseData?.message || `Server returned error (${xhr.status})`);
+      if (otpCode && roomOtpModal) {
+        openRoomOtpModal();
+        if (roomOtpErrorBox) {
+          roomOtpErrorBox.textContent = errMsg;
+          roomOtpErrorBox.style.display = 'block';
+        }
+      } else {
+        showError(errMsg);
+      }
       resetSubmitButton();
     }
   };

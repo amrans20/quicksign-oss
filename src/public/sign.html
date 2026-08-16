@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
   <title>Sign Document - QuickSign</title>
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/viewer.css">
@@ -31,6 +31,14 @@
       </button>
     </div>
   </header>
+
+  <!-- Floating Mobile Zoom HUD -->
+  <div class="viewer-zoom-hud" id="zoomHud" aria-label="Zoom Controls">
+    <button type="button" class="btn-zoom" id="btnZoomOut" title="Zoom Out" aria-label="Zoom Out">🔍−</button>
+    <button type="button" class="btn-zoom-label" id="btnZoomReset" title="Reset Zoom">100%</button>
+    <button type="button" class="btn-zoom" id="btnZoomIn" title="Zoom In" aria-label="Zoom In">🔍+</button>
+    <button type="button" class="btn-zoom-fit" id="btnZoomFit" title="Fit to Screen Width">Fit</button>
+  </div>
 
   <!-- PDF Viewport Container -->
   <main class="pdf-container" id="pdfContainer">

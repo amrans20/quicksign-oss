@@ -18,6 +18,55 @@ const __dirname = path.dirname(__filename);
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
 const app = express();
+app.set('trust proxy', 1);
+
+// Cloudflare-aware Client IP resolver
+export function getClientIp(req) {
+  return (
+    req.headers['cf-connecting-ip'] ||
+    req.headers['x-forwarded-for']?.split(',')[0].trim() ||
+    req.ip ||
+    req.socket?.remoteAddress ||
+    '127.0.0.1'
+  );
+}
+
+// In-Memory IP Rate Limiter for Failed Logins
+export const ipLoginAttempts = new Map(); // ip -> { failedCount: number, lockedUntil: number }
+export const MAX_LOGIN_ATTEMPTS = 10;
+export const LOCKOUT_DURATION_MS = 30 * 60 * 1000; // 30 minutes
+
+export function checkIpLockout(ip) {
+  const record = ipLoginAttempts.get(ip);
+  if (!record) return { isLocked: false };
+  if (record.lockedUntil && record.lockedUntil > Date.now()) {
+    const remainingMinutes = Math.ceil((record.lockedUntil - Date.now()) / (60 * 1000));
+    return { isLocked: true, remainingMinutes };
+  }
+  if (record.lockedUntil && record.lockedUntil <= Date.now()) {
+    ipLoginAttempts.delete(ip);
+  }
+  return { isLocked: false };
+}
+
+export function recordFailedLogin(ip) {
+  let record = ipLoginAttempts.get(ip);
+  if (!record) {
+    record = { failedCount: 0, lockedUntil: 0 };
+    ipLoginAttempts.set(ip, record);
+  }
+  record.failedCount += 1;
+  if (record.failedCount >= MAX_LOGIN_ATTEMPTS) {
+    record.lockedUntil = Date.now() + LOCKOUT_DURATION_MS;
+    const remainingMinutes = Math.ceil(LOCKOUT_DURATION_MS / (60 * 1000));
+    return { isLocked: true, remainingMinutes };
+  }
+  return { isLocked: false, remainingAttempts: MAX_LOGIN_ATTEMPTS - record.failedCount };
+}
+
+export function resetFailedLogin(ip) {
+  ipLoginAttempts.delete(ip);
+}
 
 app.use(cors({ origin: true, credentials: true }));
 app.use(cookieParser());
@@ -125,6 +174,14 @@ app.post('/api/auth/register', async (req, res) => {
  */
 app.post('/api/auth/login', async (req, res) => {
   try {
+    const clientIp = getClientIp(req);
+    const lockout = checkIpLockout(clientIp);
+    if (lockout.isLocked) {
+      return res.status(429).json({
+        error: `Too many failed login attempts from this network. Access is locked for ${lockout.remainingMinutes} more minute(s).`
+      });
+    }
+
     const { email, password, otpCode } = req.body;
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password are required.' });
@@ -133,13 +190,28 @@ app.post('/api/auth/login', async (req, res) => {
     const cleanEmail = email.toLowerCase().trim();
     const user = UserModel.getByEmail(cleanEmail);
     if (!user || !user.password_hash) {
+      const fail = recordFailedLogin(clientIp);
+      if (fail.isLocked) {
+        return res.status(429).json({
+          error: `Too many failed login attempts from this network. Access is locked for ${fail.remainingMinutes} minute(s).`
+        });
+      }
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
     const isValid = await AuthService.comparePassword(password, user.password_hash);
     if (!isValid) {
+      const fail = recordFailedLogin(clientIp);
+      if (fail.isLocked) {
+        return res.status(429).json({
+          error: `Too many failed login attempts from this network. Access is locked for ${fail.remainingMinutes} minute(s).`
+        });
+      }
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
+
+    // Reset failed counter on successful password match
+    resetFailedLogin(clientIp);
 
     // Check if user has 2FA / OTP login security enabled
     if (user.otp_enabled) {
@@ -373,6 +445,25 @@ app.get('/api/config', (req, res) => {
 });
 
 /**
+ * Send / Resend OTP code for Free starter room email verification
+ */
+app.post('/api/auth/send-room-otp', async (req, res) => {
+  try {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Please log in or register first.' });
+    }
+    const otp = EmailService.createOtp(req.user.email, 'verify_email', req.user.id);
+    await EmailService.sendOtpEmail(req.user.email, otp.otpCode, 'verify_email');
+    res.json({
+      success: true,
+      message: `A 6-digit verification code was sent to ${req.user.email}`
+    });
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Failed to send verification code.' });
+  }
+});
+
+/**
  * Create a new signing room with uploaded PDF
  */
 app.post('/api/rooms', upload.single('pdf'), async (req, res) => {
@@ -400,6 +491,37 @@ app.post('/api/rooms', upload.single('pdf'), async (req, res) => {
         error: 'QUOTA_EXCEEDED',
         message: 'You have used your 1 free lifetime document room. Please enter an activation code to upgrade.'
       });
+    }
+
+    // Free Tier Email Verification Gate
+    if (!isPro && !req.user.is_email_verified) {
+      const roomOtpCode = req.body.otpCode;
+      if (!roomOtpCode) {
+        if (req.file && fs.existsSync(req.file.path)) {
+          fs.unlinkSync(req.file.path);
+        }
+        try {
+          const otp = EmailService.createOtp(req.user.email, 'verify_email', req.user.id);
+          await EmailService.sendOtpEmail(req.user.email, otp.otpCode, 'verify_email');
+        } catch (e) {}
+        return res.status(403).json({
+          requiresOtp: true,
+          email: req.user.email,
+          message: 'Please verify your email address to activate your 1 free document room.'
+        });
+      }
+
+      const isOtpValid = EmailService.verifyOtp(req.user.email, roomOtpCode, 'verify_email');
+      if (!isOtpValid) {
+        if (req.file && fs.existsSync(req.file.path)) {
+          fs.unlinkSync(req.file.path);
+        }
+        return res.status(400).json({ error: 'Invalid or expired 6-digit OTP verification code.' });
+      }
+
+      // Mark email verified in database
+      UserModel.markEmailVerified(req.user.id);
+      req.user.is_email_verified = 1;
     }
 
     if (!req.file) {

@@ -1,22 +1,21 @@
-# Task Checklist: QuickSign v1.0.1
+# Task List: QuickSign v1.0.2
 
-## Phase 1: Foundation & Data Layer
-- [x] Task 1: Dependencies & Database Schema Migration (`package.json`, `src/database.js`)
-- [x] Task 2: Core Auth, Email & License Services (`src/authService.js`, `src/emailService.js`, `src/licenseService.js`)
-- [x] Checkpoint 1: Foundation verification (schema, password hashing, key generation)
+## Phase 1: Environment, Config & Security Foundation
+- [x] **Task 1.1**: Update `.gitignore` and implement zero-dependency `.env` loader in `src/config.js`
+- [x] **Task 1.2**: Implement Cloudflare-aware 30-minute IP Lockout for 10 failed logins in `src/server.js`
+- [x] **Task 1.3**: Implement Free Room Creation Email OTP Verification Gate in `src/server.js` (Pro users bypass)
 
-## Phase 2: API Endpoints & Quota Middleware
-- [x] Task 3: Auth & OTP API Endpoints (`/api/auth/*` routes in `src/server.js`)
-- [x] Task 4: License Redemption, Quota Enforcement & Saved Signatures (`/api/license/*`, `checkUploadQuota`)
-- [x] Checkpoint 2: API verification (auth cookies, quota enforcement, key redemption)
+## Phase 2: Signer Mobile Zoom & Signature Clean Render
+- [x] **Task 2.1**: Update `src/public/sign.html` viewport meta tag to enable pinch-zoom (`maximum-scale=3.0, user-scalable=yes`) and add Zoom HUD controls
+- [x] **Task 2.2**: Update `src/public/css/viewer.css` for horizontal/vertical pan support, Zoom HUD styling, and seamless borderless locked signatures
+- [x] **Task 2.3**: Update `src/public/js/viewer.js` with dynamic zoom engine (Fit, 100%, 125%, 150%, 200%) preserving coordinate accuracy
 
-## Phase 3: Frontend UI & Signer Viral Loop
-- [x] Task 5: Auth Dialogs & Navigation Bar (`src/public/index.html`, `src/public/css/style.css`, `src/public/js/host.js`)
-- [x] Task 6: Signer Reusable Signature Tab & Viral Completion Screen (`src/public/sign.html`, `src/public/js/signaturePad.js`, `src/public/js/viewer.js`)
-- [x] Task 7: Host Management Dashboard & Room History (`src/public/manage.html`, `src/public/js/manage.js`)
-- [x] Checkpoint 3: UI & UX verification (1-click saved signature, reassuring post-sign copy, license modal)
+## Phase 3: Host UI & Branding Refinements
+- [x] **Task 3.1**: Remove "Self-Hosted" badge in `src/public/index.html`
+- [x] **Task 3.2**: Add OTP confirmation modal in `src/public/index.html` & `src/public/js/host.js` for Free user room creation
 
-## Phase 4: Admin Tools & Testing
-- [x] Task 8: License Key Generator CLI Tool (`scripts/generate_key.js`)
-- [x] Task 9: Automated Test Suite & Regression Verification (`tests/auth.test.js`, `tests/license.test.js`, `npm test`)
-- [x] Final Checkpoint: All 9 tasks verified, 100% tests passing, ready for merge to main and Ubuntu pull
+## Phase 4: Automated Testing & Version Bump
+- [x] **Task 4.1**: Bump version to `1.0.2` in `package.json`
+- [x] **Task 4.2**: Add unit and integration tests for IP lockout, OTP gating, and mobile zoom
+- [x] **Task 4.3**: Run `npm test` and verify 100% test pass rate (9/9 passing)
+- [x] **Task 4.4**: Update documentation (`PROJECT_KNOWLEDGE.md`, `README.md`, `CHANGELOG.md`)

@@ -3,7 +3,7 @@ import path from 'path';
 import { DATA_DIR } from './config.js';
 
 const dbPath = path.join(DATA_DIR, 'quicksign.db');
-const db = new Database(dbPath);
+export const db = new Database(dbPath);
 
 // Enable WAL mode for concurrent read/write performance
 db.pragma('journal_mode = WAL');
@@ -220,6 +220,13 @@ export const UserModel = {
   incrementLifetimeRooms(id) {
     const now = new Date().toISOString();
     const stmt = db.prepare('UPDATE users SET lifetime_rooms_used = lifetime_rooms_used + 1, updated_at = ? WHERE id = ?');
+    stmt.run(now, id);
+    return this.getById(id);
+  },
+
+  markEmailVerified(id) {
+    const now = new Date().toISOString();
+    const stmt = db.prepare('UPDATE users SET is_email_verified = 1, updated_at = ? WHERE id = ?');
     stmt.run(now, id);
     return this.getById(id);
   },
