@@ -8,8 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [1.0.2] - 2026-08-16
 
 ### Added
-- **High-DPI / Retina Crisp PDF Rendering:** Upgraded the PDF.js rendering pipeline with a double-buffered viewport architecture that scales internal canvas bitmaps by `window.devicePixelRatio` (capped at 2.5x) and applies contrast optimizations, completely eliminating blur on mobile and high-resolution screens.
-- **Mobile PDF Viewer Zoom Controls & Touch Panning:** Added a floating Zoom HUD (`[-] 100% [+] [Fit]`) allowing signers on phones to zoom up to 300% and pan horizontally (`overflow-x: auto; -webkit-overflow-scrolling: touch;`) across wide documents.
+- **High-DPI / Retina Crisp PDF Rendering:** Upgraded the PDF.js rendering pipeline with a double-buffered viewport architecture that guarantees a $2.5\times$ minimum physical resolution floor (`minRenderScale = 2.5`) with GPU subpixel anti-aliasing (`image-rendering: auto`), completely eliminating blur, pixelation, and blocky staircases on small terminal fonts and embedded screenshots.
+- **Mobile PDF Viewer Zoom Controls, Fit Width & Touch Panning:** Added a floating Zoom HUD (`[-] 100% [+] [Fit] [Width]`) allowing signers on phones to toggle between bird's-eye slide view and full-width reading scale with smooth horizontal touch panning (`overflow-x: auto; -webkit-overflow-scrolling: touch;`).
 - **Mobile Pinch-to-Zoom Viewport Support:** Updated `<meta name="viewport">` in `sign.html` to `maximum-scale=3.0, user-scalable=yes`.
 - **Cloudflare-Aware 30-Minute IP Lockout:** Defends against brute-force login attempts by tracking failed logins per client IP (`cf-connecting-ip` / `x-forwarded-for`). Blocks IP for 30 minutes (`HTTP 429 Too Many Requests`) after 10 consecutive failed attempts. Cleared immediately on successful login.
 - **Free Starter Room Email OTP Verification Gate:** Prevents throwaway bot accounts from churning free starter rooms by requiring a 1-time 6-digit email OTP verification before creating the 1st free room. Pro license holders bypass OTP checks completely.

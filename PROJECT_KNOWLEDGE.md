@@ -195,9 +195,9 @@ CREATE INDEX IF NOT EXISTS idx_signatures_room_id ON signatures(room_id);
 
 ### B. Mobile Signer PDF Zoom & Horizontal Pan
 - **Viewport Scalability:** `<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">` enabled.
-- **Floating Zoom HUD:** Signers on mobile can zoom in/out (`[-] 100% [+] [Fit]`) up to 300% to comfortably inspect wide landscape reports and fine print.
-- **High-DPI / Retina Canvas Double-Buffering:** Sizing the internal canvas raster resolution at `scale * dpr` (using `Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5)`) while setting CSS display size to `cssViewport` completely eliminates mobile and desktop blur, rendering crystal-clear vector text and lines.
-- **Horizontal Pan:** `.pdf-container` supports smooth touch panning (`overflow-x: auto; -webkit-overflow-scrolling: touch;`).
+- **Floating Zoom HUD:** Signers on mobile can zoom in/out (`[-] 100% [+] [Fit] [Width]`) up to 300% to comfortably inspect wide landscape reports and fine print.
+- **High-DPI / Retina Canvas Double-Buffering & $2.5\times$ Resolution Floor:** Internal canvas raster buffers are guaranteed a minimum $2.5\times$ resolution floor (`minRenderScale = 2.5`) with GPU subpixel anti-aliasing (`image-rendering: auto`), completely eliminating blur, pixelation, and blocky staircases on small terminal fonts and embedded screenshots.
+- **1-Tap Fit Width:** Mobile users can toggle between bird's-eye slide view (`Fit Page`) and full-width reading size (`Fit Width`) with horizontal touch scrolling (`overflow-x: auto; -webkit-overflow-scrolling: touch;`).
 - **Normalized Vector Coordinates:** Dragging, placing, and resizing signatures maintains exact mathematical aspect ratio and percentage positioning across all zoom scales.
 
 ### C. Clean Ink Rendering for Locked Signatures

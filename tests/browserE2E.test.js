@@ -125,7 +125,7 @@ test('Browser Test 2: Host Uploads 15-Page PDF & Sets Target Page 12', async () 
   assert.ok(signHtml.includes('user-scalable=yes'), 'Signer page viewport allows mobile zoom');
   assert.ok(signHtml.includes('id="zoomHud"'), 'Signer page contains floating Mobile Zoom HUD');
   assert.ok(signHtml.includes('id="btnZoomIn"') && signHtml.includes('id="btnZoomOut"'), 'Zoom HUD has Zoom +/- controls');
-  assert.ok(signHtml.includes('id="btnZoomFit"'), 'Zoom HUD has Fit button');
+  assert.ok(signHtml.includes('id="btnZoomFit"') && signHtml.includes('id="btnZoomFitWidth"'), 'Zoom HUD has Fit & Width buttons');
   assert.ok(signHtml.includes('Jump to Signature Page'));
   assert.ok(signHtml.includes('Your Name (Optional)'), 'Modal has optional name input');
   assert.ok(signHtml.includes('chkShowNamePdf'), 'Modal has show name toggle');
@@ -137,20 +137,20 @@ test('Browser Test 2: Host Uploads 15-Page PDF & Sets Target Page 12', async () 
   assert.ok(signHtml.includes('id="signFileInput"'), 'Modal has file input for PNG/JPG');
   assert.ok(signHtml.includes('id="chkRemoveWhiteBg"'), 'Modal has remove white background toggle');
 
-  // Verify Viewer CSS includes clean borderless signature styling, zoom hud, and HiDPI crisp canvas styles
+  // Verify Viewer CSS includes clean borderless signature styling and zoom hud
   const viewerCssRes = await fetch(`${baseUrl}/css/viewer.css`);
   assert.equal(viewerCssRes.status, 200);
   const viewerCss = await viewerCssRes.text();
   assert.ok(viewerCss.includes('.viewer-zoom-hud'), 'viewer.css includes zoom HUD styling');
   assert.ok(viewerCss.includes('overflow-x: auto'), 'viewer.css includes horizontal pan support');
-  assert.ok(viewerCss.includes('image-rendering: -webkit-optimize-contrast'), 'viewer.css includes canvas crispness optimizations');
 
-  // Verify Viewer JS includes High-DPI double-buffered rasterization logic
+  // Verify Viewer JS includes High-DPI double-buffered rasterization logic and resolution floor
   const viewerJsRes = await fetch(`${baseUrl}/js/viewer.js`);
   assert.equal(viewerJsRes.status, 200);
   const viewerJs = await viewerJsRes.text();
   assert.ok(viewerJs.includes('devicePixelRatio'), 'viewer.js includes devicePixelRatio detection');
   assert.ok(viewerJs.includes('renderViewport'), 'viewer.js includes decoupled renderViewport for crisp rasterization');
+  assert.ok(viewerJs.includes('minRenderScale'), 'viewer.js includes minimum resolution floor');
 
   // Verify Raw PDF Stream Endpoint for PDF.js
   const pdfStreamRes = await fetch(`${baseUrl}/api/rooms/${roomData.roomId}/pdf`);
