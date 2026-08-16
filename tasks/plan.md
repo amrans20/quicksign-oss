@@ -1,88 +1,54 @@
-# Implementation Plan: QuickSign v1.0.2
+# Implementation Plan: High-DPI / Retina Crisp PDF Rendering
 
-Enhance QuickSign with Cloudflare-aware 30-minute IP rate limiting for failed logins, mobile PDF viewer zoom controls & pan for signers, clean natural rendering for locked signatures, Free room OTP verification gating (Pro bypass), and UI branding refinements.
+Eliminate PDF blurring on mobile and desktop by upgrading the PDF.js canvas rendering pipeline in QuickSign with a High-DPI (Retina/DPR) double-buffered viewport architecture.
 
 ## User Review Required
 
 > [!NOTE]
-> - **IP Lockout Threshold:** 10 consecutive failed login attempts locks the IP for 30 minutes (`HTTP 429`). Successful login instantly clears the counter.
-> - **Zero-Friction for Signers & Pro Users:** Document signers (User B) remain 100% login-free and OTP-free. Pro license holders bypass OTP verification when creating rooms. Free users verify their email via OTP once before creating their 1 starter free room.
-> - **Gmail Configuration:** Environment variables `GMAIL_USER` and `GMAIL_APP_PASSWORD` are loaded automatically from `.env` in the root folder, and `.env` is ignored by `.gitignore`.
+> - **Zero Distortion:** Canvas dimensions are decoupled into internal hardware bitmap resolution (`cssViewport * DPR`) and CSS display size (`cssViewport`).
+> - **Performance Balance:** Device Pixel Ratio is smartly capped between `2.0` and `2.5` to prevent excess GPU RAM usage on ultra-high-density mobile screens while ensuring 100% crisp vector sharpness.
+> - **Coordinate Precision:** All signer coordinate calculations (`x%`, `y%`, `width%`, `height%`) remain based on CSS layout dimensions and are completely unaffected by internal DPR scaling.
+
+---
 
 ## Proposed Changes
 
----
-
-### Phase 1: Environment, Config & Security Foundation
-
-#### [MODIFY] [`.gitignore`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/.gitignore)
-- Ensure `.env` and `*.env` are ignored.
-
-#### [MODIFY] [`src/config.js`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/src/config.js)
-- Add zero-dependency `.env` file loader from project `ROOT_DIR` into `process.env`.
-
-#### [MODIFY] [`package.json`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/package.json)
-- Bump version from `1.0.1` to `1.0.2`.
-
-#### [MODIFY] [`src/server.js`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/src/server.js)
-- Add Cloudflare-aware IP rate limiting logic:
-  - Extract real IP from `cf-connecting-ip`, `x-forwarded-for`, or `socket.remoteAddress`.
-  - Block IP for 30 minutes after 10 failed login attempts with `429 Too Many Requests`.
-  - Reset counter on successful login.
-- Add OTP requirement for Free users creating a room:
-  - Check if user is on `free` tier and `is_email_verified === 0`.
-  - Provide `/api/auth/send-room-otp` and verify OTP during room creation.
-  - Pro users (`isProActive === true`) create rooms directly with zero OTP check.
-
----
-
-### Phase 2: Signer PDF Viewer Mobile Zoom & Clean Signature Display
-
-#### [MODIFY] [`src/public/sign.html`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/src/public/sign.html)
-- Allow viewport scaling: `maximum-scale=3.0, user-scalable=yes`.
-- Add floating / topbar Zoom controls: `[-]`, `Zoom %`, `[+]`, `[Fit Width]`.
-
-#### [MODIFY] [`src/public/css/viewer.css`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/src/public/css/viewer.css)
-- Enable smooth horizontal and vertical scrolling/panning in `.pdf-container`.
-- Remove green dashed box and background on `.existing-signature-chip` (`border: none; background: transparent;`) so locked signatures render as clean authentic ink.
-- Add styling for the Mobile Zoom HUD toolbar.
+### Phase 1: High-DPI Canvas Rendering Engine
 
 #### [MODIFY] [`src/public/js/viewer.js`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/src/public/js/viewer.js)
-- Implement zoom level controller (`Fit`, `100%`, `125%`, `150%`, `200%`).
-- Re-scale / re-render canvas or apply zoom transform while preserving exact normalized `x%`, `y%` coordinates.
+- Implement HiDPI resolution scaling in `renderDocumentPages()` and `applyZoom()`:
+  - Calculate `dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5)`.
+  - Decouple `renderViewport` (`scale * dpr`) for canvas drawing from `cssViewport` for DOM dimensions.
+  - Set `canvas.width = renderViewport.width` and `canvas.height = renderViewport.height`.
+  - Set `canvas.style.width = cssViewport.width + 'px'` and `canvas.style.height = cssViewport.height + 'px'`.
+  - Pass `renderViewport` to `page.render({ canvasContext: context, viewport: renderViewport })`.
+
+#### [MODIFY] [`src/public/css/viewer.css`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/src/public/css/viewer.css)
+- Add canvas rendering optimizations (`image-rendering: -webkit-optimize-contrast; image-rendering: crisp-edges;`) for sharp downsampling.
 
 ---
 
-### Phase 3: Host UI & Branding Refinements
+### Phase 2: Automated Testing & Verification
 
-#### [MODIFY] [`src/public/index.html`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/src/public/index.html)
-- Remove `<span class="brand-badge">Self-Hosted</span>` pill from the top-left header.
-- Add OTP verification modal for Free tier room creation if user's email is not yet verified.
+#### [MODIFY] [`tests/browserE2E.test.js`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/tests/browserE2E.test.js)
+- Verify HiDPI canvas properties and CSS styles.
+- Run full test suite with `npm test` to ensure 100% pass rate.
 
-#### [MODIFY] [`src/public/js/host.js`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/src/public/js/host.js)
-- Handle Free room OTP challenge seamlessly if server returns `{ requiresEmailVerification: true }`.
-
----
-
-### Phase 4: Automated Testing & Verification
-
-#### [MODIFY] [`tests/core.test.js`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/tests/core.test.js) & new/updated test suites
-- Test IP lockout: 10 failed logins -> 429 Too Many Requests -> reset on valid login.
-- Test Free user OTP gate vs Pro user direct room creation.
-- Test aspect ratio and coordinate precision across viewer zooms.
+#### [MODIFY] [`PROJECT_KNOWLEDGE.md`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/PROJECT_KNOWLEDGE.md) & [`CHANGELOG.md`](file:///d:/Downloads/chrome/sidehustle/onlinesignature/CHANGELOG.md)
+- Document High-DPI canvas rendering architecture.
 
 ---
 
 ## Verification Plan
 
 ### Automated Tests
-- Run full test suite:
+- Run complete test suite:
   ```powershell
   npm test
   ```
-- All tests must pass (100%).
+- All 9 test suites must pass (100%).
 
 ### Manual Verification
-- **Mobile Viewport & Zoom**: Open `/sign/room_xxx` in mobile emulation mode (Chrome DevTools), zoom in to 150%/200%, pan horizontally, place signature, and lock. Verify signature appears without dashed borders.
-- **Header Branding**: Verify "Self-Hosted" badge is gone on `index.html`.
-- **IP Lockout**: Simulate 10 failed logins with wrong password, verify 30-minute lockout HTTP 429 response.
+- Open `/sign/room_xxx` in Chrome DevTools using mobile device emulation (e.g. Pixel 7 / iPhone 14 Pro with DPR 3.0).
+- Zoom in to 150% and 200%.
+- Inspect small text, tables, and signatures to confirm crystal-clear, razor-sharp vector curves without any blur.

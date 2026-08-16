@@ -105,6 +105,7 @@
 
   let baseScale = 1.0;
   let currentZoom = 1.0;
+  const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 2.5);
 
   function calculateBaseScale(firstPageWidth = 595) {
     const availableWidth = Math.max(320, window.innerWidth - 32);
@@ -122,21 +123,24 @@
       if (!pageObj || !pageObj.page) continue;
 
       const page = pageObj.page;
-      const viewport = page.getViewport({ scale: baseScale * currentZoom });
+      const cssViewport = page.getViewport({ scale: baseScale * currentZoom });
+      const renderViewport = page.getViewport({ scale: baseScale * currentZoom * dpr });
 
-      pageObj.wrapper.style.width = `${viewport.width}px`;
-      pageObj.wrapper.style.height = `${viewport.height}px`;
+      pageObj.wrapper.style.width = `${Math.floor(cssViewport.width)}px`;
+      pageObj.wrapper.style.height = `${Math.floor(cssViewport.height)}px`;
 
       const canvas = pageObj.canvas;
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
+      canvas.width = Math.floor(renderViewport.width);
+      canvas.height = Math.floor(renderViewport.height);
+      canvas.style.width = `${Math.floor(cssViewport.width)}px`;
+      canvas.style.height = `${Math.floor(cssViewport.height)}px`;
 
       const context = canvas.getContext('2d');
       if (pageObj.renderTask) {
         try { pageObj.renderTask.cancel(); } catch (e) {}
       }
-      pageObj.viewport = viewport;
-      pageObj.renderTask = page.render({ canvasContext: context, viewport });
+      pageObj.viewport = cssViewport;
+      pageObj.renderTask = page.render({ canvasContext: context, viewport: renderViewport });
       try {
         await pageObj.renderTask.promise;
       } catch (e) {
@@ -170,7 +174,8 @@
 
     for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
       const page = await pdfDoc.getPage(pageNum);
-      const viewport = page.getViewport({ scale: baseScale * currentZoom });
+      const cssViewport = page.getViewport({ scale: baseScale * currentZoom });
+      const renderViewport = page.getViewport({ scale: baseScale * currentZoom * dpr });
 
       const pageWrapper = document.createElement('div');
       pageWrapper.className = `pdf-page-wrapper page-${pageNum}`;
@@ -178,14 +183,17 @@
         pageWrapper.classList.add('target-signature-page');
       }
       pageWrapper.dataset.page = pageNum;
-      pageWrapper.style.width = `${viewport.width}px`;
-      pageWrapper.style.height = `${viewport.height}px`;
+      pageWrapper.style.width = `${Math.floor(cssViewport.width)}px`;
+      pageWrapper.style.height = `${Math.floor(cssViewport.height)}px`;
 
       const canvas = document.createElement('canvas');
       canvas.className = 'pdf-canvas';
+      canvas.width = Math.floor(renderViewport.width);
+      canvas.height = Math.floor(renderViewport.height);
+      canvas.style.width = `${Math.floor(cssViewport.width)}px`;
+      canvas.style.height = `${Math.floor(cssViewport.height)}px`;
+
       const context = canvas.getContext('2d');
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
 
       const overlayLayer = document.createElement('div');
       overlayLayer.className = 'pdf-overlay-layer';
@@ -200,8 +208,8 @@
       pageWrapper.appendChild(badge);
       pdfContainer.appendChild(pageWrapper);
 
-      const renderTask = page.render({ canvasContext: context, viewport });
-      pageWrappers[pageNum] = { wrapper: pageWrapper, overlay: overlayLayer, canvas, page, viewport, renderTask };
+      const renderTask = page.render({ canvasContext: context, viewport: renderViewport });
+      pageWrappers[pageNum] = { wrapper: pageWrapper, overlay: overlayLayer, canvas, page, viewport: cssViewport, renderTask };
 
       overlayLayer.addEventListener('click', (e) => handleOverlayClick(e, pageNum));
     }
