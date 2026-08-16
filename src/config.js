@@ -36,6 +36,20 @@ export const DATA_DIR = path.join(ROOT_DIR, 'data');
 export const UPLOADS_DIR = path.join(ROOT_DIR, 'uploads');
 export const URL_FILE = path.join(ROOT_DIR, 'web_app_url.txt');
 
+export const SUPPORT_EMAIL = 'support@example.com';
+export const PRICE_MONTHLY = 5;
+export const PRICE_ANNUAL = 20;
+
+export const CONFIG = {
+  PORT,
+  DATA_DIR,
+  UPLOADS_DIR,
+  URL_FILE,
+  SUPPORT_EMAIL,
+  PRICE_MONTHLY,
+  PRICE_ANNUAL
+};
+
 // Ensure storage directories exist
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
