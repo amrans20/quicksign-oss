@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import { PDFDocument } from 'pdf-lib';
 import app from '../src/server.js';
 import { UPLOADS_DIR } from '../src/config.js';
+import { db } from '../src/database.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -38,11 +39,13 @@ test('Browser Test 1: Host Landing Page Loads with Assets & Meta', async () => {
   assert.equal(res.status, 200);
   const html = await res.text();
   assert.ok(html.includes('QuickSign'), 'Must contain QuickSign branding');
+  assert.ok(!html.includes('Self-Hosted'), 'Self-Hosted badge must be removed');
   assert.ok(html.includes('id="dropzone"'), 'Must have drag-and-drop file upload zone');
   assert.ok(html.includes('id="targetPage"'), 'Must have target page input');
   assert.ok(html.includes('novalidate'), 'Form must have novalidate to allow client-side handling');
   assert.ok(html.includes('id="uploadProgressContainer"'), 'Must have live upload progress container');
   assert.ok(html.includes('id="uploadErrorBox"'), 'Must have error banner');
+  assert.ok(html.includes('id="roomOtpModal"'), 'Must have Room OTP verification modal');
   
   // Verify CSS stylesheet link loads 200 OK
   const cssRes = await fetch(`${baseUrl}/css/style.css`);
@@ -53,11 +56,12 @@ test('Browser Test 1: Host Landing Page Loads with Assets & Meta', async () => {
 });
 
 test('Browser Test 2: Host Uploads 15-Page PDF & Sets Target Page 12', async () => {
+  const hostEmail = `browser_host_${Date.now()}@example.com`;
   // 0. Register and authenticate host
   const regRes = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: `browser_host_${Date.now()}@example.com`, password: 'Password123!' })
+    body: JSON.stringify({ email: hostEmail, password: 'Password123!' })
   });
   const cookieHeader = regRes.headers.get('set-cookie');
 
@@ -68,17 +72,36 @@ test('Browser Test 2: Host Uploads 15-Page PDF & Sets Target Page 12', async () 
   }
   const pdfBytes = await pdfDoc.save();
 
-  // Create multipart boundary payload manually or using Blob/FormData
-  const formData = new FormData();
-  const blob = new Blob([pdfBytes], { type: 'application/pdf' });
-  formData.append('pdf', blob, 'Service_Agreement_15_Pages.pdf');
-  formData.append('title', 'Annual Service Agreement');
-  formData.append('targetPage', '12');
+  // Test Free User OTP Gate: First attempt without OTP
+  const formData1 = new FormData();
+  formData1.append('pdf', new Blob([pdfBytes], { type: 'application/pdf' }), 'Service_Agreement_15_Pages.pdf');
+  formData1.append('title', 'Annual Service Agreement');
+  formData1.append('targetPage', '12');
+
+  const initialUploadRes = await fetch(`${baseUrl}/api/rooms`, {
+    method: 'POST',
+    headers: { Cookie: cookieHeader },
+    body: formData1
+  });
+  assert.equal(initialUploadRes.status, 403);
+  const challengeData = await initialUploadRes.json();
+  assert.equal(challengeData.requiresOtp, true);
+
+  // Retrieve the generated OTP code from database
+  const otpRecord = db.prepare('SELECT * FROM otp_tokens WHERE email = ? ORDER BY created_at DESC LIMIT 1').get(hostEmail);
+  assert.ok(otpRecord && otpRecord.otp_code);
+
+  // Submit with valid OTP code
+  const formData2 = new FormData();
+  formData2.append('pdf', new Blob([pdfBytes], { type: 'application/pdf' }), 'Service_Agreement_15_Pages.pdf');
+  formData2.append('title', 'Annual Service Agreement');
+  formData2.append('targetPage', '12');
+  formData2.append('otpCode', otpRecord.otp_code);
 
   const uploadRes = await fetch(`${baseUrl}/api/rooms`, {
     method: 'POST',
     headers: { Cookie: cookieHeader },
-    body: formData
+    body: formData2
   });
 
   assert.equal(uploadRes.status, 200);
@@ -99,6 +122,10 @@ test('Browser Test 2: Host Uploads 15-Page PDF & Sets Target Page 12', async () 
   const signPageRes = await fetch(`${baseUrl}/sign/${roomData.roomId}`);
   assert.equal(signPageRes.status, 200);
   const signHtml = await signPageRes.text();
+  assert.ok(signHtml.includes('user-scalable=yes'), 'Signer page viewport allows mobile zoom');
+  assert.ok(signHtml.includes('id="zoomHud"'), 'Signer page contains floating Mobile Zoom HUD');
+  assert.ok(signHtml.includes('id="btnZoomIn"') && signHtml.includes('id="btnZoomOut"'), 'Zoom HUD has Zoom +/- controls');
+  assert.ok(signHtml.includes('id="btnZoomFit"'), 'Zoom HUD has Fit button');
   assert.ok(signHtml.includes('Jump to Signature Page'));
   assert.ok(signHtml.includes('Your Name (Optional)'), 'Modal has optional name input');
   assert.ok(signHtml.includes('chkShowNamePdf'), 'Modal has show name toggle');
@@ -109,6 +136,13 @@ test('Browser Test 2: Host Uploads 15-Page PDF & Sets Target Page 12', async () 
   assert.ok(signHtml.includes('id="uploadDropzone"'), 'Modal has Upload dropzone');
   assert.ok(signHtml.includes('id="signFileInput"'), 'Modal has file input for PNG/JPG');
   assert.ok(signHtml.includes('id="chkRemoveWhiteBg"'), 'Modal has remove white background toggle');
+
+  // Verify Viewer CSS includes clean borderless signature styling and zoom hud styles
+  const viewerCssRes = await fetch(`${baseUrl}/css/viewer.css`);
+  assert.equal(viewerCssRes.status, 200);
+  const viewerCss = await viewerCssRes.text();
+  assert.ok(viewerCss.includes('.viewer-zoom-hud'), 'viewer.css includes zoom HUD styling');
+  assert.ok(viewerCss.includes('overflow-x: auto'), 'viewer.css includes horizontal pan support');
 
   // Verify Raw PDF Stream Endpoint for PDF.js
   const pdfStreamRes = await fetch(`${baseUrl}/api/rooms/${roomData.roomId}/pdf`);

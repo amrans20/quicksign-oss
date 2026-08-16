@@ -67,13 +67,77 @@
 .pdf-container {
   flex: 1;
   overflow-y: auto;
-  overflow-x: hidden;
-  padding: 1.5rem 1rem 6rem;
+  overflow-x: auto;
+  padding: 1.5rem 1rem 6.5rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 1.5rem;
   -webkit-overflow-scrolling: touch;
+  max-width: 100vw;
+  box-sizing: border-box;
+}
+
+/* Floating Zoom HUD Controls */
+.viewer-zoom-hud {
+  position: fixed;
+  bottom: 5.5rem;
+  right: 1rem;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: var(--radius-full);
+  display: flex;
+  align-items: center;
+  padding: 4px 6px;
+  gap: 3px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  z-index: 45;
+  transition: all 0.2s ease;
+}
+
+.btn-zoom, .btn-zoom-fit {
+  background: rgba(255, 255, 255, 0.12);
+  border: none;
+  color: #f8fafc;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 5px 8px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.btn-zoom:hover, .btn-zoom-fit:hover {
+  background: rgba(255, 255, 255, 0.25);
+  transform: scale(1.05);
+}
+
+.btn-zoom:active, .btn-zoom-fit:active {
+  background: var(--primary);
+  transform: scale(0.95);
+}
+
+.btn-zoom-label {
+  background: transparent;
+  border: none;
+  color: #93c5fd;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0 4px;
+  min-width: 42px;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.btn-zoom-label:hover {
+  color: white;
 }
 
 /* Individual Page Canvas Wrapper */
@@ -83,7 +147,8 @@
   background: white;
   border-radius: 4px;
   user-select: none;
-  max-width: 100%;
+  margin: 0 auto;
+  flex-shrink: 0;
 }
 
 .pdf-page-wrapper.target-signature-page {
@@ -92,8 +157,8 @@
 
 .pdf-canvas {
   display: block;
-  max-width: 100%;
-  height: auto;
+  width: 100%;
+  height: 100%;
 }
 
 .pdf-overlay-layer {
@@ -116,11 +181,11 @@
   backdrop-filter: blur(4px);
 }
 
-/* Existing Signature Badges (Ghost Chips) */
+/* Clean, Authentic Locked Signatures (Seamless ink look without borders) */
 .existing-signature-chip {
   position: absolute;
-  border: 1.5px dashed #059669;
-  background: rgba(16, 185, 129, 0.08);
+  border: none;
+  background: transparent;
   border-radius: var(--radius-sm);
   box-sizing: border-box;
   padding: 0;
@@ -139,19 +204,7 @@
 }
 
 .existing-signature-name {
-  position: absolute;
-  bottom: -18px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 0.65rem;
-  font-weight: 700;
-  color: white;
-  background: #059669;
-  padding: 1px 6px;
-  border-radius: var(--radius-sm);
-  white-space: nowrap;
-  pointer-events: none;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  display: none;
 }
 
 /* Active Draggable/Placing Signature Chip */

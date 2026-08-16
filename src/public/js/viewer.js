@@ -98,12 +98,79 @@
     }
   }
 
+  const btnZoomIn = document.getElementById('btnZoomIn');
+  const btnZoomOut = document.getElementById('btnZoomOut');
+  const btnZoomReset = document.getElementById('btnZoomReset');
+  const btnZoomFit = document.getElementById('btnZoomFit');
+
+  let baseScale = 1.0;
+  let currentZoom = 1.0;
+
+  function calculateBaseScale(firstPageWidth = 595) {
+    const availableWidth = Math.max(320, window.innerWidth - 32);
+    baseScale = Math.min(1.6, availableWidth / firstPageWidth);
+  }
+
+  async function applyZoom(newZoom) {
+    currentZoom = Math.max(0.6, Math.min(3.0, Math.round(newZoom * 100) / 100));
+    if (btnZoomReset) {
+      btnZoomReset.textContent = `${Math.round(currentZoom * 100)}%`;
+    }
+
+    for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+      const pageObj = pageWrappers[pageNum];
+      if (!pageObj || !pageObj.page) continue;
+
+      const page = pageObj.page;
+      const viewport = page.getViewport({ scale: baseScale * currentZoom });
+
+      pageObj.wrapper.style.width = `${viewport.width}px`;
+      pageObj.wrapper.style.height = `${viewport.height}px`;
+
+      const canvas = pageObj.canvas;
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+
+      const context = canvas.getContext('2d');
+      if (pageObj.renderTask) {
+        try { pageObj.renderTask.cancel(); } catch (e) {}
+      }
+      pageObj.viewport = viewport;
+      pageObj.renderTask = page.render({ canvasContext: context, viewport });
+      try {
+        await pageObj.renderTask.promise;
+      } catch (e) {
+        // Handled if cancelled during rapid zoom
+      }
+    }
+  }
+
+  if (btnZoomIn) {
+    btnZoomIn.addEventListener('click', () => applyZoom(currentZoom + 0.25));
+  }
+  if (btnZoomOut) {
+    btnZoomOut.addEventListener('click', () => applyZoom(currentZoom - 0.25));
+  }
+  if (btnZoomReset) {
+    btnZoomReset.addEventListener('click', () => applyZoom(1.0));
+  }
+  if (btnZoomFit) {
+    btnZoomFit.addEventListener('click', async () => {
+      const firstPage = await pdfDoc.getPage(1);
+      const unscaled = firstPage.getViewport({ scale: 1.0 });
+      calculateBaseScale(unscaled.width);
+      applyZoom(1.0);
+    });
+  }
+
   async function renderDocumentPages() {
-    const scale = Math.min(1.5, Math.max(0.9, (window.innerWidth - 40) / 600));
+    const firstPage = await pdfDoc.getPage(1);
+    const unscaledVp = firstPage.getViewport({ scale: 1.0 });
+    calculateBaseScale(unscaledVp.width);
 
     for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
       const page = await pdfDoc.getPage(pageNum);
-      const viewport = page.getViewport({ scale });
+      const viewport = page.getViewport({ scale: baseScale * currentZoom });
 
       const pageWrapper = document.createElement('div');
       pageWrapper.className = `pdf-page-wrapper page-${pageNum}`;
@@ -133,9 +200,9 @@
       pageWrapper.appendChild(badge);
       pdfContainer.appendChild(pageWrapper);
 
-      pageWrappers[pageNum] = { wrapper: pageWrapper, overlay: overlayLayer, viewport };
+      const renderTask = page.render({ canvasContext: context, viewport });
+      pageWrappers[pageNum] = { wrapper: pageWrapper, overlay: overlayLayer, canvas, page, viewport, renderTask };
 
-      page.render({ canvasContext: context, viewport });
       overlayLayer.addEventListener('click', (e) => handleOverlayClick(e, pageNum));
     }
   }

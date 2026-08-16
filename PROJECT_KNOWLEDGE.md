@@ -182,18 +182,47 @@ CREATE INDEX IF NOT EXISTS idx_signatures_room_id ON signatures(room_id);
 | `GET` | `/api/rooms/:id/pdf` | Stream raw source PDF | None | PDF binary stream |
 | `POST` | `/api/rooms/:id/finalize` | Seal document | `{ key: "adm_xxx" }` | `{ success: true, downloadUrl }` |
 | `GET` | `/api/rooms/:id/download` | Download sealed PDF | None | PDF binary attachment |
+| `POST` | `/api/auth/send-room-otp` | Send Free room email OTP | Session cookie | `{ success: true, message }` |
 
 ---
 
-## 7. Signature Creation Modes in Modal
+## 7. Version 1.0.2 Architecture & Security Features
+
+### A. Cloudflare-Aware 30-Minute IP Lockout for Failed Logins
+- **Mechanism:** Inspects `cf-connecting-ip` -> `x-forwarded-for` -> `socket.remoteAddress`.
+- **Threshold:** 10 consecutive failed login attempts locks the client IP for 30 minutes with `HTTP 429 Too Many Requests`.
+- **Reset:** A single successful login immediately clears the failed attempt counter.
+
+### B. Mobile Signer PDF Zoom & Horizontal Pan
+- **Viewport Scalability:** `<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">` enabled.
+- **Floating Zoom HUD:** Signers on mobile can zoom in/out (`[-] 100% [+] [Fit]`) up to 300% to comfortably inspect wide landscape reports and fine print.
+- **Horizontal Pan:** `.pdf-container` supports smooth touch panning (`overflow-x: auto; -webkit-overflow-scrolling: touch;`).
+- **Normalized Vector Coordinates:** Dragging, placing, and resizing signatures maintains exact mathematical aspect ratio and percentage positioning across all zoom scales.
+
+### C. Clean Ink Rendering for Locked Signatures
+- Submitted and locked signatures display seamlessly on the document without dotted borders or backgrounds (`border: none; background: transparent;`), mimicking authentic printed ink.
+
+### D. Free Starter Room Email OTP Verification Gate
+- **Free Accounts:** Must verify their email via a 6-digit OTP code before activating their 1 lifetime free starter room.
+- **Pro Accounts:** Bypass OTP verification completely when creating rooms.
+- **Zero-Friction for Signers:** Document signers (User B) remain 100% login-free and OTP-free.
+
+### E. Zero-Dependency `.env` Loader
+- Automatically parses `ROOT_DIR/.env` on server startup into `process.env`.
+- `.env` and `*.env` are excluded from git via `.gitignore`.
+
+---
+
+## 8. Signature Creation Modes in Modal
 
 1. **Draw Mode (`#drawSection`):** High-DPI HTML5 canvas drawing with color selection (`#1e3a8a` Navy, `#0f172a` Slate).
 2. **Type Mode (`#typeSection`):** Cursive script rendering using Google Font *Caveat* with live preview.
 3. **Upload Image Mode (`#uploadSection`):** Supports PNG, JPG, JPEG, WEBP up to 10MB with drag & drop, file picker, live checkerboard transparency preview, and optional "Remove White Background" toggle.
+4. **Saved Signature Mode (`#savedSection`):** Logged-in users can stamp their saved signature with 1 click across any document.
 
 ---
 
-## 8. Automated Testing & Verification
+## 9. Automated Testing & Verification
 
 Run the built-in Node test suite:
 ```bash
@@ -203,27 +232,31 @@ npm test
 
 All 5 core suites must pass (100% success rate):
 - `tests/api.test.js`: Core lifecycle (Room creation, signatures, finalization).
+- `tests/auth.test.js`: Registration, login, session validation, 10-attempt IP rate limiter, and room OTP endpoint.
 - `tests/pdfService.test.js`: Headless vector page counting, aspect-ratio containment.
-- `tests/browserE2E.test.js`: Landing page, 3-tab signer modal, admin panel, parallel signing.
+- `tests/license.test.js`: 1 Lifetime free quota, OTP gating, and Pro key redemption.
+- `tests/browserE2E.test.js`: Landing page, mobile zoom HUD, 4-tab signer modal, admin panel, parallel signing.
 
 ---
 
-## 9. Ubuntu Server Deployment & Management
+## 10. Ubuntu Server Deployment & Management
 
 - **Target Path on Server:** `/opt/quicksign`
 - **Supervisor Script:** `scripts/quicksign_web_wrapper.sh`
 - **Public URL Log:** `/opt/quicksign/web_app_url.txt`
+
+### Setting up Gmail SMTP in `.env`:
+Create `/opt/quicksign/.env`:
+```ini
+GMAIL_USER=your_email@gmail.com
+GMAIL_APP_PASSWORD=xxxx xxxx xxxx xxxx
+```
 
 ### Restart Routine after Code Changes:
 ```bash
 cd /opt/quicksign
 pkill -f "node src/server.js"
 # The wrapper script automatically re-spawns Node with the new code
-```
-
-### Checking Daemon Status:
-```bash
-tail -f ~/ssh/quicksign_web_wrapper.log
 ```
 
 ---

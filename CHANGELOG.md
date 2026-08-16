@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to **QuickSign** are documented in this file.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+## [1.0.2] - 2026-08-16
+
+### Added
+- **Mobile PDF Viewer Zoom Controls & Touch Panning:** Added a floating Zoom HUD (`[-] 100% [+] [Fit]`) allowing signers on phones to zoom up to 300% and pan horizontally (`overflow-x: auto; -webkit-overflow-scrolling: touch;`) across wide documents.
+- **Mobile Pinch-to-Zoom Viewport Support:** Updated `<meta name="viewport">` in `sign.html` to `maximum-scale=3.0, user-scalable=yes`.
+- **Cloudflare-Aware 30-Minute IP Lockout:** Defends against brute-force login attempts by tracking failed logins per client IP (`cf-connecting-ip` / `x-forwarded-for`). Blocks IP for 30 minutes (`HTTP 429 Too Many Requests`) after 10 consecutive failed attempts. Cleared immediately on successful login.
+- **Free Starter Room Email OTP Verification Gate:** Prevents throwaway bot accounts from churning free starter rooms by requiring a 1-time 6-digit email OTP verification before creating the 1st free room. Pro license holders bypass OTP checks completely.
+- **Zero-Dependency `.env` Loader:** Automatically reads `ROOT_DIR/.env` on server startup into `process.env`. Added `.env` and `*.env` to `.gitignore`.
+
+### Changed
+- **Authentic Ink Signature Rendering:** Removed dashed borders and backgrounds from submitted/locked signatures (`border: none; background: transparent;`) so signatures look seamless and natural like real printed ink.
+- **Brand Header Polish:** Removed the "Self-Hosted" pill badge from `index.html` for a clean SaaS appearance.
+
+---
+
+## [1.0.1] - 2026-08-15
+
+### Added
+- **Dual-Role Authentication Model:** Signers (User B) sign 100% login-free with optional instant registration to unlock "⭐ My Saved Signature". Hosts (User A) require account to upload documents.
+- **Offline Cryptographic License Keys:** Stackable duration voucher generator (`QS-PRO-30D-XXXX-YYYY`) via `scripts/generate_key.js`.
+- **1 Lifetime Free Starter Room:** Free accounts get 1 lifetime starter room. Permanent deletion cleans disk files while preserving spent quota.
+- **Reassuring Completion Modal:** Informs signers their signature is safely placed and it is safe to close the tab.

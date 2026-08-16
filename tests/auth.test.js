@@ -79,3 +79,63 @@ test('Auth API: Register, Login, Session Check (/api/auth/me), and Logout', asyn
   assert.strictEqual(loginData.user.email, testEmail);
   assert.strictEqual(loginData.user.hasSavedSignature, true);
 });
+
+test('Security & IP Rate Limiting: 10 Failed Logins triggers 30-minute lockout (HTTP 429)', async () => {
+  const victimIp = `198.51.100.${Math.floor(Math.random() * 200) + 10}`;
+  const targetEmail = `victim_${Date.now()}@example.com`;
+
+  // Send 9 failed attempts (HTTP 401)
+  for (let i = 1; i <= 9; i++) {
+    const res = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'cf-connecting-ip': victimIp
+      },
+      body: JSON.stringify({ email: targetEmail, password: 'WrongPassword!' })
+    });
+    assert.strictEqual(res.status, 401);
+  }
+
+  // 10th failed attempt triggers 30-minute lockout (HTTP 429)
+  const tenthRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'cf-connecting-ip': victimIp
+    },
+    body: JSON.stringify({ email: targetEmail, password: 'WrongPassword!' })
+  });
+  assert.strictEqual(tenthRes.status, 429);
+  const tenthData = await tenthRes.json();
+  assert.ok(tenthData.error.includes('Too many failed login attempts'));
+
+  // 11th attempt is blocked immediately by IP rate limiter (HTTP 429)
+  const eleventhRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'cf-connecting-ip': victimIp
+    },
+    body: JSON.stringify({ email: targetEmail, password: 'EvenRealPasswordWouldBeBlocked' })
+  });
+  assert.strictEqual(eleventhRes.status, 429);
+});
+
+test('Email OTP Gating: Request Room OTP endpoint (/api/auth/send-room-otp)', async () => {
+  const hostEmail = `host_otp_${Date.now()}@example.com`;
+  const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: hostEmail, password: 'Password123!' })
+  });
+  const cookieHeader = regRes.headers.get('set-cookie');
+
+  const otpRes = await fetch(`${baseUrl}/api/auth/send-room-otp`, {
+    method: 'POST',
+    headers: { Cookie: cookieHeader }
+  });
+  assert.strictEqual(otpRes.status, 200);
+  const otpData = await otpRes.json();
+  assert.strictEqual(otpData.success, true);
+});

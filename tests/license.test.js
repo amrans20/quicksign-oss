@@ -6,6 +6,7 @@ import path from 'path';
 import { PDFDocument, rgb } from 'pdf-lib';
 import app from '../src/server.js';
 import { LicenseService } from '../src/licenseService.js';
+import { db } from '../src/database.js';
 
 let server;
 let baseUrl;
@@ -54,13 +55,17 @@ test('License & Quota API: 1 Lifetime Free Room, Upgrade with License Key, and P
   const pdfBuffer = await createSamplePdfBuffer(3);
 
   // Helper to upload a PDF room
-  async function uploadRoom(title = 'Doc 1') {
+  async function uploadRoom(title = 'Doc 1', otpCode = '') {
     const boundary = '----WebKitFormBoundary' + Math.random().toString(36).substring(2);
-    const bodyParts = [
+    let bodyParts = [
       `--${boundary}\r\nContent-Disposition: form-data; name="title"\r\n\r\n${title}\r\n`,
-      `--${boundary}\r\nContent-Disposition: form-data; name="targetPage"\r\n\r\n3\r\n`,
-      `--${boundary}\r\nContent-Disposition: form-data; name="pdf"; filename="contract.pdf"\r\nContent-Type: application/pdf\r\n\r\n`
+      `--${boundary}\r\nContent-Disposition: form-data; name="targetPage"\r\n\r\n3\r\n`
     ];
+    if (otpCode) {
+      bodyParts.push(`--${boundary}\r\nContent-Disposition: form-data; name="otpCode"\r\n\r\n${otpCode}\r\n`);
+    }
+    bodyParts.push(`--${boundary}\r\nContent-Disposition: form-data; name="pdf"; filename="contract.pdf"\r\nContent-Type: application/pdf\r\n\r\n`);
+    
     const headerBuffer = Buffer.from(bodyParts.join(''));
     const footerBuffer = Buffer.from(`\r\n--${boundary}--\r\n`);
     const payload = Buffer.concat([headerBuffer, pdfBuffer, footerBuffer]);
@@ -75,8 +80,18 @@ test('License & Quota API: 1 Lifetime Free Room, Upgrade with License Key, and P
     });
   }
 
-  // 2. Upload 1st Room (Should SUCCEED under 1-room free quota)
-  const room1Res = await uploadRoom('Free Contract 1');
+  // 2a. Free user upload without OTP should return 403 requiresOtp: true
+  const initialRes = await uploadRoom('Free Contract 1');
+  assert.strictEqual(initialRes.status, 403);
+  const initialData = await initialRes.json();
+  assert.strictEqual(initialData.requiresOtp, true);
+
+  // 2b. Retrieve generated OTP code from database
+  const otpRecord = db.prepare('SELECT * FROM otp_tokens WHERE email = ? ORDER BY created_at DESC LIMIT 1').get(hostEmail);
+  assert.ok(otpRecord && otpRecord.otp_code);
+
+  // 2c. Upload 1st Room with valid OTP (Should SUCCEED under 1-room free quota)
+  const room1Res = await uploadRoom('Free Contract 1', otpRecord.otp_code);
   const room1Data = await room1Res.json();
   assert.strictEqual(room1Res.status, 200);
   assert.strictEqual(room1Data.success, true);
