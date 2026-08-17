@@ -9,6 +9,8 @@
   const btnConfirmPlacement = document.getElementById('btnConfirmPlacement');
   const btnCancelPlacement = document.getElementById('btnCancelPlacement');
   const btnSignerAuth = document.getElementById('btnSignerAuth');
+  const btnSignerPricing = document.getElementById('btnSignerPricing');
+  const btnOpenPricingFromCompletion = document.getElementById('btnOpenPricingFromCompletion');
   const completionModal = document.getElementById('completionModal');
   const btnCloseCompletionModal = document.getElementById('btnCloseCompletionModal');
   const btnCloseCompletionModalPro = document.getElementById('btnCloseCompletionModalPro');
@@ -16,6 +18,23 @@
   const completionUpsellSection = document.getElementById('completionUpsellSection');
   const completionProSection = document.getElementById('completionProSection');
   const toast = document.getElementById('toast');
+
+  // Pricing Modal Elements
+  const pricingModal = document.getElementById('pricingModal');
+  const btnClosePricingModal = document.getElementById('btnClosePricingModal');
+  const btnCurrUSD = document.getElementById('btnCurrUSD');
+  const btnCurrIDR = document.getElementById('btnCurrIDR');
+  const monthlyPriceText = document.getElementById('monthlyPriceText');
+  const annualOriginalPriceText = document.getElementById('annualOriginalPriceText');
+  const annualPriceText = document.getElementById('annualPriceText');
+  const annualDiscountBadge = document.getElementById('annualDiscountBadge');
+  const btnBuyProMailto = document.getElementById('btnBuyProMailto');
+  const btnCopyFounderEmail = document.getElementById('btnCopyFounderEmail');
+  const tierMonthly = document.getElementById('tierMonthly');
+  const tierAnnual = document.getElementById('tierAnnual');
+  const licenseKeyInput = document.getElementById('licenseKeyInput');
+  const btnRedeemKey = document.getElementById('btnRedeemKey');
+  const licenseErrorBox = document.getElementById('licenseErrorBox');
 
   const pathParts = window.location.pathname.split('/');
   const roomId = pathParts[pathParts.length - 1] || pathParts[pathParts.length - 2];
@@ -27,6 +46,8 @@
   let currentPlacement = null;
   let currentUser = null;
   let hasSignedOnce = false;
+  let currentCurrency = 'usd';
+  let selectedPricingTier = 'annual';
 
   function showToast(message, duration = 3000) {
     if (!toast) return;
@@ -46,6 +67,14 @@
         btnSignerAuth.innerHTML = `<span>👤 ${escapeHtml(currentUser.email.split('@')[0])}</span>`;
         btnSignerAuth.style.borderColor = 'var(--primary)';
         btnSignerAuth.style.color = 'var(--primary)';
+
+        if (btnSignerPricing) {
+          btnSignerPricing.style.display = currentUser.isProActive ? 'none' : 'inline-flex';
+        }
+      } else {
+        if (btnSignerPricing) {
+          btnSignerPricing.style.display = 'inline-flex';
+        }
       }
     } catch (e) {}
   }
@@ -57,6 +86,158 @@
       } else {
         window.location.href = '/';
       }
+    });
+  }
+
+  // Pricing Modal Logic in Viewer
+  function updateViewerPricingDisplay() {
+    if (currentCurrency === 'usd') {
+      if (monthlyPriceText) monthlyPriceText.textContent = '$5';
+      if (annualOriginalPriceText) annualOriginalPriceText.textContent = '$25';
+      if (annualPriceText) annualPriceText.textContent = '$20';
+      if (annualDiscountBadge) annualDiscountBadge.textContent = 'SAVE 20% • $1.67/mo';
+    } else {
+      if (monthlyPriceText) monthlyPriceText.textContent = 'Rp 75.000';
+      if (annualOriginalPriceText) annualOriginalPriceText.textContent = 'Rp 356.000';
+      if (annualPriceText) annualPriceText.textContent = 'Rp 250.000';
+      if (annualDiscountBadge) annualDiscountBadge.textContent = 'DISKON 30% • ~Rp 20.800/bln';
+    }
+    updateViewerPricingMailto();
+  }
+
+  function updateViewerPricingMailto() {
+    if (!btnBuyProMailto) return;
+    const emailToUse = currentUser ? currentUser.email : '';
+    const planName = selectedPricingTier === 'annual'
+      ? (currentCurrency === 'usd' ? 'Annual Pro ($20/year - Discounted from $25)' : 'Annual Pro (Rp 250.000/tahun - Diskon dari Rp 356.000)')
+      : (currentCurrency === 'usd' ? 'Monthly Pass ($5/30 Days)' : 'Monthly Pass (Rp 75.000/30 Hari)');
+
+    const subject = encodeURIComponent('[QuickSignPDF Pro] Signer Upgrade Order');
+    const body = encodeURIComponent(
+      `Hi Amran,\n\nI would like to order QuickSignPDF Pro:\n- Selected Plan: ${planName}\n- Currency: ${currentCurrency.toUpperCase()}\n- My Account Email: ${emailToUse || '(Please specify email)'}\n- Preferred Payment: PayPal / Bank Transfer\n\nPlease reply with payment/transfer details so I can receive my activation key.\n\nThank you!`
+    );
+
+    btnBuyProMailto.href = `mailto:support@example.com?subject=${subject}&body=${body}`;
+  }
+
+  if (btnSignerPricing) {
+    btnSignerPricing.addEventListener('click', () => {
+      if (pricingModal) {
+        pricingModal.classList.add('active');
+        updateViewerPricingDisplay();
+      }
+    });
+  }
+
+  if (btnOpenPricingFromCompletion) {
+    btnOpenPricingFromCompletion.addEventListener('click', () => {
+      if (completionModal) completionModal.classList.remove('active');
+      if (pricingModal) {
+        pricingModal.classList.add('active');
+        updateViewerPricingDisplay();
+      }
+    });
+  }
+
+  if (btnClosePricingModal) {
+    btnClosePricingModal.addEventListener('click', () => {
+      if (pricingModal) pricingModal.classList.remove('active');
+    });
+  }
+
+  if (btnCurrUSD && btnCurrIDR) {
+    btnCurrUSD.addEventListener('click', () => {
+      currentCurrency = 'usd';
+      btnCurrUSD.classList.add('active');
+      btnCurrIDR.classList.remove('active');
+      updateViewerPricingDisplay();
+    });
+
+    btnCurrIDR.addEventListener('click', () => {
+      currentCurrency = 'idr';
+      btnCurrIDR.classList.add('active');
+      btnCurrUSD.classList.remove('active');
+      updateViewerPricingDisplay();
+    });
+  }
+
+  if (tierMonthly && tierAnnual) {
+    tierMonthly.addEventListener('click', () => {
+      selectedPricingTier = 'monthly';
+      tierMonthly.classList.add('selected');
+      tierAnnual.classList.remove('selected');
+      updateViewerPricingMailto();
+    });
+
+    tierAnnual.addEventListener('click', () => {
+      selectedPricingTier = 'annual';
+      tierAnnual.classList.add('selected');
+      tierMonthly.classList.remove('selected');
+      updateViewerPricingMailto();
+    });
+  }
+
+  if (btnCopyFounderEmail) {
+    btnCopyFounderEmail.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText('support@example.com');
+        btnCopyFounderEmail.textContent = '✓ Email Copied!';
+        showToast('Founder email copied to clipboard!');
+        setTimeout(() => {
+          btnCopyFounderEmail.textContent = '📋 Copy Email Address';
+        }, 2500);
+      } catch (e) {
+        showToast('support@example.com');
+      }
+    });
+  }
+
+  if (btnRedeemKey) {
+    btnRedeemKey.addEventListener('click', async () => {
+      const keyCode = (licenseKeyInput.value || '').trim();
+      if (!keyCode) {
+        if (licenseErrorBox) {
+          licenseErrorBox.textContent = 'Please enter an activation code';
+          licenseErrorBox.style.display = 'block';
+        }
+        return;
+      }
+
+      btnRedeemKey.disabled = true;
+      btnRedeemKey.textContent = '...';
+      if (licenseErrorBox) licenseErrorBox.style.display = 'none';
+
+      try {
+        const res = await fetch('/api/license/redeem', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ keyCode })
+        });
+        const data = await res.json();
+
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Invalid or expired key');
+        }
+
+        currentUser = data.user;
+        if (pricingModal) pricingModal.classList.remove('active');
+        showToast(`🎉 ${data.message}`);
+        checkUserAuth();
+      } catch (err) {
+        if (licenseErrorBox) {
+          licenseErrorBox.textContent = err.message;
+          licenseErrorBox.style.display = 'block';
+        }
+      } finally {
+        btnRedeemKey.disabled = false;
+        btnRedeemKey.textContent = 'Redeem';
+      }
+    });
+  }
+
+  if (pricingModal) {
+    pricingModal.addEventListener('click', (e) => {
+      if (e.target === pricingModal) pricingModal.classList.remove('active');
     });
   }
 

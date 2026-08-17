@@ -1,24 +1,70 @@
-// Host Management Client Logic
+// Host Management Client Logic & Auth Integration
 const docTitleHeading = document.getElementById('docTitleHeading');
-const docSubInfo = document.getElementById('docSubInfo');
+const chipFilename = document.getElementById('chipFilename');
+const chipPages = document.getElementById('chipPages');
+const chipTargetPage = document.getElementById('chipTargetPage');
+const roomCreatedTime = document.getElementById('roomCreatedTime');
 const shareUrlInput = document.getElementById('shareUrlInput');
 const btnCopyLink = document.getElementById('btnCopyLink');
+const copyBtnIcon = document.getElementById('copyBtnIcon');
+const copyBtnText = document.getElementById('copyBtnText');
 const btnPreviewDocument = document.getElementById('btnPreviewDocument');
 const rosterTbody = document.getElementById('rosterTbody');
 const sigCount = document.getElementById('sigCount');
 const btnFinalize = document.getElementById('btnFinalize');
+const btnDeleteRoom = document.getElementById('btnDeleteRoom');
 const roomStatusBadge = document.getElementById('roomStatusBadge');
 const toast = document.getElementById('toast');
 
-// Parse room ID from pathname e.g. /manage/room_xyz
+// Header Auth & Pricing Navigation
+const manageNavUser = document.getElementById('manageNavUser');
+const managePlanPill = document.getElementById('managePlanPill');
+const manageUserEmail = document.getElementById('manageUserEmail');
+const btnManageAccount = document.getElementById('btnManageAccount');
+const btnManageLogout = document.getElementById('btnManageLogout');
+const btnManagePricing = document.getElementById('btnManagePricing');
+
+// Pricing Modal Elements
+const pricingModal = document.getElementById('pricingModal');
+const btnClosePricingModal = document.getElementById('btnClosePricingModal');
+const btnCurrUSD = document.getElementById('btnCurrUSD');
+const btnCurrIDR = document.getElementById('btnCurrIDR');
+const monthlyPriceText = document.getElementById('monthlyPriceText');
+const annualOriginalPriceText = document.getElementById('annualOriginalPriceText');
+const annualPriceText = document.getElementById('annualPriceText');
+const annualDiscountBadge = document.getElementById('annualDiscountBadge');
+const btnBuyProMailto = document.getElementById('btnBuyProMailto');
+const btnCopyFounderEmail = document.getElementById('btnCopyFounderEmail');
+const tierMonthly = document.getElementById('tierMonthly');
+const tierAnnual = document.getElementById('tierAnnual');
+const licenseKeyInput = document.getElementById('licenseKeyInput');
+const btnRedeemKey = document.getElementById('btnRedeemKey');
+const licenseErrorBox = document.getElementById('licenseErrorBox');
+
+// Account Modal Elements
+const accountModal = document.getElementById('accountModal');
+const btnCloseAccountModal = document.getElementById('btnCloseAccountModal');
+const accountModalEmail = document.getElementById('accountModalEmail');
+const accountModalPlan = document.getElementById('accountModalPlan');
+const accountModalRoomsUsed = document.getElementById('accountModalRoomsUsed');
+const btnAccountUpgrade = document.getElementById('btnAccountUpgrade');
+const accountLicenseKeyInput = document.getElementById('accountLicenseKeyInput');
+const btnAccountRedeemKey = document.getElementById('btnAccountRedeemKey');
+const accountLicenseErrorBox = document.getElementById('accountLicenseErrorBox');
+
+// Parse room ID and admin key from URL
 const pathParts = window.location.pathname.split('/');
 const roomId = pathParts[pathParts.length - 1] || pathParts[pathParts.length - 2];
 const urlParams = new URLSearchParams(window.location.search);
 const adminKey = urlParams.get('key') || '';
 
 let isFinalized = false;
+let currentUser = null;
+let currentCurrency = 'usd';
+let selectedPricingTier = 'annual';
 
 function showToast(message, duration = 3000) {
+  if (!toast) return;
   toast.textContent = message;
   toast.style.display = 'block';
   setTimeout(() => {
@@ -26,25 +72,78 @@ function showToast(message, duration = 3000) {
   }, duration);
 }
 
+// 1-Click Copy Link with Visual State Feedback
 btnCopyLink.addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(shareUrlInput.value);
-    showToast('Signer link copied to clipboard!');
+    setCopySuccessState();
   } catch (err) {
     shareUrlInput.select();
     document.execCommand('copy');
-    showToast('Link copied!');
+    setCopySuccessState();
   }
 });
 
+function setCopySuccessState() {
+  if (copyBtnIcon) copyBtnIcon.textContent = '✓';
+  if (copyBtnText) copyBtnText.textContent = 'Copied!';
+  btnCopyLink.style.background = '#059669';
+  showToast('Signer link copied to clipboard!');
+  setTimeout(() => {
+    if (copyBtnIcon) copyBtnIcon.textContent = '📋';
+    if (copyBtnText) copyBtnText.textContent = 'Copy Link';
+    btnCopyLink.style.background = '';
+  }, 2500);
+}
+
+// Check Authenticated User State
+async function checkAuth() {
+  try {
+    const res = await fetch('/api/auth/me');
+    const data = await res.json();
+    if (data.user) {
+      currentUser = data.user;
+      if (manageNavUser) manageNavUser.style.display = 'flex';
+      if (manageUserEmail) manageUserEmail.textContent = currentUser.email;
+      
+      const isPro = currentUser.isProActive;
+      if (managePlanPill) {
+        managePlanPill.textContent = isPro ? 'PRO' : 'FREE';
+        managePlanPill.className = `plan-pill ${isPro ? 'pro' : 'free'}`;
+      }
+
+      // Hide or show pricing button based on tier
+      if (btnManagePricing) {
+        btnManagePricing.style.display = isPro ? 'none' : 'inline-flex';
+      }
+    } else {
+      currentUser = null;
+      if (manageNavUser) manageNavUser.style.display = 'none';
+      if (btnManagePricing) btnManagePricing.style.display = 'inline-flex';
+    }
+  } catch (e) {
+    console.error('Auth check error:', e);
+  }
+}
+
+// Fetch Room State and Signatures
 async function fetchRoomState() {
   try {
     const res = await fetch(`/api/rooms/${roomId}`);
     if (!res.ok) throw new Error('Failed to load room');
     const data = await res.json();
 
-    docTitleHeading.textContent = data.title;
-    docSubInfo.textContent = `File: ${data.originalFilename} • Total Pages: ${data.totalPages}${data.targetPage ? ` • Designated Signature Page: Page ${data.targetPage}` : ''}`;
+    if (docTitleHeading) docTitleHeading.textContent = data.title;
+    if (chipFilename) chipFilename.textContent = `📄 ${data.originalFilename}`;
+    if (chipPages) chipPages.textContent = `📑 ${data.totalPages} Page${data.totalPages > 1 ? 's' : ''}`;
+    if (chipTargetPage) {
+      chipTargetPage.textContent = data.targetPage ? `🎯 Target: Page ${data.targetPage}` : '🎯 All Pages (Starts on Page 1)';
+    }
+
+    if (data.createdAt && roomCreatedTime) {
+      const createdDate = new Date(data.createdAt);
+      roomCreatedTime.textContent = `Created ${createdDate.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}`;
+    }
     
     // Resolve dynamic public URL
     const publicShareUrl = `${window.location.origin}/sign/${roomId}`;
@@ -66,14 +165,17 @@ async function fetchRoomState() {
   }
 }
 
+// Render Signatures Table
 function renderRoster(signatures) {
   sigCount.textContent = signatures.length;
 
   if (signatures.length === 0) {
     rosterTbody.innerHTML = `
       <tr>
-        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">
-          No signatures collected yet. Share the link above to get started!
+        <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2.5rem 1rem;">
+          <div style="font-size: 1.8rem; margin-bottom: 0.5rem;">✍️</div>
+          <div style="font-weight: 600; font-size: 0.95rem; color: var(--text-primary);">No signatures collected yet</div>
+          <div style="font-size: 0.825rem; margin-top: 0.25rem;">Share the link above with your signers to get started!</div>
         </td>
       </tr>
     `;
@@ -84,10 +186,10 @@ function renderRoster(signatures) {
     const timeFormatted = new Date(sig.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     return `
       <tr>
-        <td><strong>#${idx + 1}</strong></td>
-        <td><strong style="color: var(--text-primary);">${escapeHtml(sig.signerName)}</strong></td>
-        <td>${escapeHtml(sig.signerTitle || '—')}</td>
-        <td><span class="status-chip" style="background: #eff6ff; color: #1d4ed8;">Page ${sig.page}</span></td>
+        <td><strong style="color: var(--text-muted);">#${idx + 1}</strong></td>
+        <td><strong style="color: var(--text-primary); font-size: 0.95rem;">${escapeHtml(sig.signerName)}</strong></td>
+        <td style="color: var(--text-secondary);">${escapeHtml(sig.signerTitle || '—')}</td>
+        <td><span class="status-chip page-badge">Page ${sig.page}</span></td>
         <td style="font-size: 0.85rem; color: var(--text-secondary);">${timeFormatted}</td>
         <td><span class="status-chip">✓ Stamped</span></td>
       </tr>
@@ -95,6 +197,7 @@ function renderRoster(signatures) {
   }).join('');
 }
 
+// Finalize and Seal Document
 btnFinalize.addEventListener('click', async () => {
   if (isFinalized) {
     window.location.href = `/api/rooms/${roomId}/download`;
@@ -105,7 +208,7 @@ btnFinalize.addEventListener('click', async () => {
   if (!confirmSeal) return;
 
   btnFinalize.disabled = true;
-  btnFinalize.textContent = 'Processing PDF vectors...';
+  btnFinalize.innerHTML = `<span class="spinner"></span> <span>Processing PDF vectors...</span>`;
 
   try {
     const res = await fetch(`/api/rooms/${roomId}/finalize`, {
@@ -126,12 +229,11 @@ btnFinalize.addEventListener('click', async () => {
     console.error('Finalize error:', err);
     showToast(err.message || 'Error finalizing document');
     btnFinalize.disabled = false;
-    btnFinalize.textContent = '🔒 Finalize & Download Sealed PDF';
+    btnFinalize.innerHTML = `<span>🔒 Finalize & Download Sealed PDF</span>`;
   }
 });
 
-const btnDeleteRoom = document.getElementById('btnDeleteRoom');
-
+// Delete Room
 if (btnDeleteRoom) {
   btnDeleteRoom.addEventListener('click', async () => {
     const confirmDelete = confirm('Are you sure you want to permanently delete this document room?\n\nThis will scrub the original PDF, all signatures, and final sealed documents from the server disk.');
@@ -150,12 +252,220 @@ if (btnDeleteRoom) {
   });
 }
 
+// Logout
+if (btnManageLogout) {
+  btnManageLogout.addEventListener('click', async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      window.location.href = '/';
+    } catch (e) {
+      window.location.href = '/';
+    }
+  });
+}
+
+// ============================================================================
+// Pricing Modal & Currency Switching Logic
+// ============================================================================
+function updatePricingDisplay() {
+  if (currentCurrency === 'usd') {
+    if (monthlyPriceText) monthlyPriceText.textContent = '$5';
+    if (annualOriginalPriceText) annualOriginalPriceText.textContent = '$25';
+    if (annualPriceText) annualPriceText.textContent = '$20';
+    if (annualDiscountBadge) annualDiscountBadge.textContent = 'SAVE 20% • $1.67/mo';
+  } else {
+    if (monthlyPriceText) monthlyPriceText.textContent = 'Rp 75.000';
+    if (annualOriginalPriceText) annualOriginalPriceText.textContent = 'Rp 356.000';
+    if (annualPriceText) annualPriceText.textContent = 'Rp 250.000';
+    if (annualDiscountBadge) annualDiscountBadge.textContent = 'DISKON 30% • ~Rp 20.800/bln';
+  }
+  updatePricingMailto();
+}
+
+function updatePricingMailto() {
+  if (!btnBuyProMailto) return;
+  const emailToUse = currentUser ? currentUser.email : '';
+  const planName = selectedPricingTier === 'annual'
+    ? (currentCurrency === 'usd' ? 'Annual Pro ($20/year - Discounted from $25)' : 'Annual Pro (Rp 250.000/tahun - Diskon dari Rp 356.000)')
+    : (currentCurrency === 'usd' ? 'Monthly Pass ($5/30 Days)' : 'Monthly Pass (Rp 75.000/30 Hari)');
+
+  const subject = encodeURIComponent('[QuickSignPDF Pro] License Key Order');
+  const body = encodeURIComponent(
+    `Hi Amran,\n\nI would like to order QuickSignPDF Pro:\n- Selected Plan: ${planName}\n- Currency: ${currentCurrency.toUpperCase()}\n- My Account Email: ${emailToUse || '(Please specify email)'}\n- Preferred Payment: PayPal / Bank Transfer\n\nPlease reply with transfer/payment details so I can receive my activation key.\n\nThank you!`
+  );
+
+  btnBuyProMailto.href = `mailto:support@example.com?subject=${subject}&body=${body}`;
+}
+
+if (btnCurrUSD && btnCurrIDR) {
+  btnCurrUSD.addEventListener('click', () => {
+    currentCurrency = 'usd';
+    btnCurrUSD.classList.add('active');
+    btnCurrIDR.classList.remove('active');
+    updatePricingDisplay();
+  });
+
+  btnCurrIDR.addEventListener('click', () => {
+    currentCurrency = 'idr';
+    btnCurrIDR.classList.add('active');
+    btnCurrUSD.classList.remove('active');
+    updatePricingDisplay();
+  });
+}
+
+if (tierMonthly && tierAnnual) {
+  tierMonthly.addEventListener('click', () => {
+    selectedPricingTier = 'monthly';
+    tierMonthly.classList.add('selected');
+    tierAnnual.classList.remove('selected');
+    updatePricingMailto();
+  });
+
+  tierAnnual.addEventListener('click', () => {
+    selectedPricingTier = 'annual';
+    tierAnnual.classList.add('selected');
+    tierMonthly.classList.remove('selected');
+    updatePricingMailto();
+  });
+}
+
+if (btnCopyFounderEmail) {
+  btnCopyFounderEmail.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText('support@example.com');
+      btnCopyFounderEmail.textContent = '✓ Email Copied!';
+      showToast('Founder email copied to clipboard!');
+      setTimeout(() => {
+        btnCopyFounderEmail.textContent = '📋 Copy Email Address';
+      }, 2500);
+    } catch (e) {
+      showToast('support@example.com');
+    }
+  });
+}
+
+// License Key Redemption in Pricing Modal
+if (btnRedeemKey) {
+  btnRedeemKey.addEventListener('click', async () => {
+    const key = (licenseKeyInput.value || '').trim();
+    if (!key) {
+      licenseErrorBox.textContent = 'Please enter an activation code';
+      licenseErrorBox.style.display = 'block';
+      return;
+    }
+
+    btnRedeemKey.disabled = true;
+    licenseErrorBox.style.display = 'none';
+
+    try {
+      const res = await fetch('/api/license/redeem', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Invalid license key');
+
+      showToast('🎉 Pro access successfully activated!');
+      pricingModal.classList.remove('active');
+      checkAuth();
+    } catch (err) {
+      licenseErrorBox.textContent = err.message || 'Error redeeming license key';
+      licenseErrorBox.style.display = 'block';
+    } finally {
+      btnRedeemKey.disabled = false;
+    }
+  });
+}
+
+// Account Modal Open/Close & Redemption
+if (btnManageAccount) {
+  btnManageAccount.addEventListener('click', () => {
+    if (!currentUser) return;
+    accountModalEmail.textContent = currentUser.email;
+    accountModalPlan.textContent = currentUser.isProActive ? 'PRO (Active)' : 'FREE Starter';
+    accountModalRoomsUsed.textContent = currentUser.lifetimeRoomsUsed || 0;
+    accountModal.classList.add('active');
+  });
+}
+
+if (btnCloseAccountModal) {
+  btnCloseAccountModal.addEventListener('click', () => {
+    accountModal.classList.remove('active');
+  });
+}
+
+if (btnAccountUpgrade) {
+  btnAccountUpgrade.addEventListener('click', () => {
+    accountModal.classList.remove('active');
+    pricingModal.classList.add('active');
+    updatePricingDisplay();
+  });
+}
+
+if (btnAccountRedeemKey) {
+  btnAccountRedeemKey.addEventListener('click', async () => {
+    const key = (accountLicenseKeyInput.value || '').trim();
+    if (!key) {
+      accountLicenseErrorBox.textContent = 'Please enter an activation code';
+      accountLicenseErrorBox.style.display = 'block';
+      return;
+    }
+
+    btnAccountRedeemKey.disabled = true;
+    accountLicenseErrorBox.style.display = 'none';
+
+    try {
+      const res = await fetch('/api/license/redeem', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Invalid license key');
+
+      showToast('🎉 Pro access successfully activated!');
+      accountModal.classList.remove('active');
+      checkAuth();
+    } catch (err) {
+      accountLicenseErrorBox.textContent = err.message || 'Error redeeming license key';
+      accountLicenseErrorBox.style.display = 'block';
+    } finally {
+      btnAccountRedeemKey.disabled = false;
+    }
+  });
+}
+
+// Open Pricing Modal Button
+if (btnManagePricing) {
+  btnManagePricing.addEventListener('click', () => {
+    pricingModal.classList.add('active');
+    updatePricingDisplay();
+  });
+}
+
+if (btnClosePricingModal) {
+  btnClosePricingModal.addEventListener('click', () => {
+    pricingModal.classList.remove('active');
+  });
+}
+
+// Close modals on backdrop click
+[pricingModal, accountModal].forEach(modal => {
+  if (modal) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) modal.classList.remove('active');
+    });
+  }
+});
+
 function escapeHtml(str) {
   return (str || '').replace(/[&<>"']/g, m => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[m]);
 }
 
-// Initial load & 4-second live poll
+// Initial calls & live poll
+checkAuth();
 fetchRoomState();
 setInterval(fetchRoomState, 4000);

@@ -19,9 +19,20 @@
       <span id="docTitle">Loading Document...</span>
     </div>
 
-    <div class="viewer-controls" style="display: flex; align-items: center; gap: 0.75rem;">
+    <div class="viewer-controls" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+      <!-- Contact Support Badge -->
+      <a href="mailto:support@example.com?subject=QuickSignPDF%20Signer%20Support" class="support-badge" style="font-size: 0.78rem; padding: 0.25rem 0.55rem; background: rgba(255, 255, 255, 0.1); color: #93c5fd; border-color: rgba(255, 255, 255, 0.2);">
+        <span>💬 Support</span>
+      </a>
+
+      <!-- Pricing Button -->
+      <button type="button" class="pricing-nav-btn" id="btnSignerPricing" style="font-size: 0.78rem; padding: 0.25rem 0.55rem;">
+        <span>⭐ Pricing</span>
+        <span class="discount-pill-nav">30% OFF</span>
+      </button>
+
       <!-- Signer Auth Status Button -->
-      <button type="button" class="btn btn-secondary btn-sm" id="btnSignerAuth" style="font-size: 0.8rem; padding: 0.3rem 0.6rem;">
+      <button type="button" class="btn btn-secondary btn-sm" id="btnSignerAuth" style="font-size: 0.78rem; padding: 0.25rem 0.55rem; background: rgba(255, 255, 255, 0.1); color: white; border-color: rgba(255, 255, 255, 0.25);">
         <span>👤 Sign In</span>
       </button>
 
@@ -242,13 +253,13 @@
           📄 Need to collect signatures on your own multi-page PDF?
         </p>
         <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 1rem;">
-          Host 1 free starter room, or get Unlimited Pro for only $20/year ($1.67/mo).
+          Host 1 free starter room, or get Unlimited Pro for only $20/year ($1.67/mo) or Rp 250.000/year.
         </p>
         <div style="display: flex; flex-direction: column; gap: 0.5rem;">
           <a href="/" class="btn btn-primary btn-block">🚀 Create Free Document Room</a>
-          <a href="mailto:support@example.com?subject=[QuickSignPDF%20Pro]%20Signer%20Upgrade%20Inquiry&body=Hi%20Amran,%0D%0A%0D%0AI%20just%20signed%20a%20document%20on%20QuickSignPDF%20and%20would%20like%20to%20get%20QuickSignPDF%20Pro%20($20/year%20Unlimited%20Rooms).%0D%0A%0D%0APlease%20send%20payment%20details." class="btn btn-secondary btn-block btn-sm" style="text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 0.4rem;">
+          <button type="button" class="btn btn-secondary btn-block btn-sm" id="btnOpenPricingFromCompletion" style="font-weight: 700;">
             <span>⭐ Get Pro Host ($20/yr)</span>
-          </a>
+          </button>
           <button type="button" class="btn btn-secondary btn-block btn-sm" id="btnCloseCompletionModal">Close Window</button>
         </div>
       </div>
@@ -265,6 +276,82 @@
 
       <div style="margin-top: 0.75rem; font-size: 0.75rem; color: var(--text-muted);">
         Questions or help? <a href="mailto:support@example.com?subject=QuickSignPDF%20Support%20Inquiry" style="color: var(--primary); text-decoration: underline;">support@example.com</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pricing Modal (Dual Currency USD / IDR) -->
+  <div class="modal-backdrop" id="pricingModal">
+    <div class="modal-box" style="max-width: 480px;">
+      <button type="button" class="modal-close" id="btnClosePricingModal">&times;</button>
+      
+      <div class="pricing-card-header" style="margin-bottom: 0.75rem;">
+        <div class="pricing-badge">⭐ QuickSignPDF Pro</div>
+        <span style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600;">Founder Concierge</span>
+      </div>
+
+      <!-- Currency Switcher -->
+      <div class="currency-selector" id="pricingCurrencySelector">
+        <button type="button" class="currency-toggle-btn active" data-currency="usd" id="btnCurrUSD">
+          <span>🇺🇸 USD ($)</span>
+        </button>
+        <button type="button" class="currency-toggle-btn" data-currency="idr" id="btnCurrIDR">
+          <span>🇮🇩 IDR (Rp)</span>
+        </button>
+      </div>
+
+      <!-- Pricing Tier Options -->
+      <div class="pricing-tiers" id="pricingTierSelector">
+        <div class="pricing-tier-option" data-tier="monthly" id="tierMonthly">
+          <div class="tier-name">Monthly Pass</div>
+          <div class="tier-price-row">
+            <span class="price-current" id="monthlyPriceText">$5</span>
+            <span class="price-period">/ 30d</span>
+          </div>
+          <div class="tier-desc">Short-term signing</div>
+        </div>
+
+        <div class="pricing-tier-option recommended selected" data-tier="annual" id="tierAnnual">
+          <div class="tier-ribbon">BEST VALUE</div>
+          <div class="tier-name">Annual Pro</div>
+          <div class="tier-price-row">
+            <del class="price-original" id="annualOriginalPriceText">$25</del>
+            <span class="price-current" id="annualPriceText">$20</span>
+            <span class="price-period">/ yr</span>
+          </div>
+          <div class="discount-badge-pill" id="annualDiscountBadge">SAVE 20% • $1.67/mo</div>
+        </div>
+      </div>
+
+      <!-- Features Stack -->
+      <div class="pricing-features">
+        <div class="pricing-feature-item"><span>✓</span> Unlimited Document Rooms</div>
+        <div class="pricing-feature-item"><span>✓</span> Unlimited Parallel Signers</div>
+        <div class="pricing-feature-item"><span>✓</span> 3-Slot Permanent Cloud Sync</div>
+        <div class="pricing-feature-item"><span>✓</span> Zero OTP Gate on Rooms</div>
+        <div class="pricing-feature-item"><span>✓</span> High-DPI Vector Export</div>
+        <div class="pricing-feature-item"><span>✓</span> Priority Founder Support</div>
+      </div>
+
+      <!-- Order via Email CTA -->
+      <a href="mailto:support@example.com?subject=[QuickSignPDF%20Pro]%20License%20Key%20Order" class="btn btn-success btn-block" id="btnBuyProMailto" style="text-decoration: none; text-align: center; justify-content: center; font-weight: 700; gap: 0.5rem; padding: 0.85rem;">
+        <span>📧 Order via Email (support@example.com)</span>
+      </a>
+      
+      <div style="display: flex; justify-content: center; gap: 0.75rem; margin-top: 0.6rem; align-items: center;">
+        <button type="button" class="btn btn-secondary btn-sm" id="btnCopyFounderEmail" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">
+          📋 Copy Email Address
+        </button>
+      </div>
+
+      <!-- License Key Redemption Box -->
+      <div style="border-top: 1px solid var(--border); padding-top: 1rem; margin-top: 1rem;">
+        <label class="form-label" for="licenseKeyInput" style="font-size: 0.825rem;">🔑 Already have an activation code?</label>
+        <div style="display: flex; gap: 0.5rem;">
+          <input type="text" class="form-input" id="licenseKeyInput" placeholder="QS-PRO-365D-XXXX-YYYY" style="text-transform: uppercase; font-size: 0.85rem; padding: 0.5rem 0.75rem;">
+          <button type="button" class="btn btn-primary btn-sm" id="btnRedeemKey">Redeem</button>
+        </div>
+        <div class="error-banner" id="licenseErrorBox" style="margin-top: 0.5rem; font-size: 0.8rem;"></div>
       </div>
     </div>
   </div>

@@ -48,10 +48,14 @@ test('Browser Test 1: Host Landing Page Loads with Assets & Meta', async () => {
   assert.ok(html.includes('id="roomOtpModal"'), 'Must have Room OTP verification modal');
   assert.ok(html.includes('support@example.com'), 'Must contain founder support email');
   assert.ok(html.includes('headerSupportBadge'), 'Must have header support badge');
+  assert.ok(html.includes('id="btnHeaderPricing"'), 'Must have header Pricing button');
   assert.ok(html.includes('pricingTierSelector'), 'Must have Pro pricing tier selector');
+  assert.ok(html.includes('id="pricingCurrencySelector"'), 'Must have dual-currency selector');
   assert.ok(html.includes('id="tierMonthly"') && html.includes('id="tierAnnual"'), 'Must have Monthly and Annual tier buttons');
   assert.ok(html.includes('Annual Pro') && html.includes('Monthly Pass'), 'Must display Annual Pro and Monthly Pass labels');
+  assert.ok(html.includes('$20') && html.includes('$25'), 'Must display $20 discounted and $25 strikethrough');
   assert.ok(html.includes('btnBuyProMailto'), 'Must have smart mailto button');
+  assert.ok(html.includes('btnCopyFounderEmail'), 'Must have Copy Founder Email button');
   
   // Verify CSS stylesheet link loads 200 OK
   const cssRes = await fetch(`${baseUrl}/css/style.css`);
@@ -60,6 +64,9 @@ test('Browser Test 1: Host Landing Page Loads with Assets & Meta', async () => {
   assert.ok(css.includes('--primary'), 'Design system CSS variables loaded');
   assert.ok(css.includes('.progress-container'), 'Progress bar styles loaded');
   assert.ok(css.includes('.pricing-card-container'), 'Pricing card styles loaded');
+  assert.ok(css.includes('.pricing-nav-btn'), 'Pricing nav button styles loaded');
+  assert.ok(css.includes('.roster-table'), 'Roster table styles loaded');
+  assert.ok(css.includes('.doc-meta-bar'), 'Doc meta chips styles loaded');
   assert.ok(css.includes('.support-badge'), 'Support badge styles loaded');
 });
 
@@ -126,12 +133,16 @@ test('Browser Test 2: Host Uploads 15-Page PDF & Sets Target Page 12', async () 
   const manageHtml = await managePageRes.text();
   assert.ok(manageHtml.includes('Signatures Collected'));
   assert.ok(manageHtml.includes('support@example.com'), 'Manage page includes founder support email');
+  assert.ok(manageHtml.includes('id="btnManagePricing"'), 'Manage page includes Pricing button');
+  assert.ok(manageHtml.includes('roster-table'), 'Manage page has styled roster table');
+  assert.ok(manageHtml.includes('doc-meta-bar'), 'Manage page has document metadata chips');
 
   // Test Signer Page
   const signPageRes = await fetch(`${baseUrl}/sign/${roomData.roomId}`);
   assert.equal(signPageRes.status, 200);
   const signHtml = await signPageRes.text();
   assert.ok(signHtml.includes('support@example.com'), 'Sign page includes founder support email');
+  assert.ok(signHtml.includes('id="btnSignerPricing"'), 'Sign page includes Pricing button in topbar');
   assert.ok(signHtml.includes('Get Pro Host ($20/yr)'), 'Signer completion dialog offers $20/yr Pro upsell');
   assert.ok(signHtml.includes('user-scalable=yes'), 'Signer page viewport allows mobile zoom');
   assert.ok(signHtml.includes('id="zoomHud"'), 'Signer page contains floating Mobile Zoom HUD');

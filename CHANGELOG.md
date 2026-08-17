@@ -3,6 +3,24 @@
 All notable changes to **QuickSign** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.6] - 2026-08-17
+
+### Added
+- **Global Header "⭐ Pricing" CTA & Direct Modal Access:** Added a high-converting "⭐ Pricing" button next to "Contact Support" across the Host Landing Page (`index.html`), Host Management Dashboard (`manage.html`), and Signer Viewer (`sign.html`) for guest users and free-tier hosts.
+- **Dual-Currency Strikethrough Pricing Modal ($20/yr & Rp 250.000/yr):**
+  - **USD:** <del style="color:#94a3b8;">$25/yr</del> $\to$ **$20/year** (Save 20% / $1.67/mo)
+  - **IDR:** <del style="color:#94a3b8;">Rp 356.000/yr</del> $\to$ **Rp 250.000/year** (Diskon 30% / ~Rp 20.800/bln)
+  - Interactive currency selector (`🇺🇸 USD ($)` vs `🇮🇩 IDR (Rp)`) with dynamic localized discount badges and pricing tiers.
+  - Direct founder contact CTA (`mailto:support@example.com`) with automated plan pre-fill and 1-click "📋 Copy Email Address" action.
+  - Integrated license key redemption box (`QS-PRO-...`) allowing instantaneous Pro activation without leaving the modal.
+- **Redesigned Host Management Dashboard (`manage.html`, `manage.js`):**
+  - **Authenticated Account State:** Header integrates host email, `FREE`/`PRO` plan pill, quick link to "📁 My Rooms", and "Logout" action.
+  - **Document Overview Metadata Chips:** Displayed as structured badge chips (`📄 <filename>`, `📑 <total> Pages`, `🎯 Designated Signature: Page X`, `📅 Created <date>`).
+  - **1-Click Share Box Copy Transition:** Added instant visual feedback (`✓ Copied!`) with emerald button state transition on clipboard copy.
+  - **Modern Styled Signatures Roster Table:** Enhanced `.roster-table` with clean column spacing, distinct header backgrounds (`#f8fafc`), row hover transitions, bold signer names, secondary roles, blue `Page X` chips, and emerald `✓ Stamped` badges.
+
+---
+
 ## [1.0.5] - 2026-08-17
 
 ### Added
