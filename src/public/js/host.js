@@ -72,10 +72,10 @@ function generateProMailtoUrl(userEmail, selectedTier = 'annual') {
     ? 'Annual Pro ($20 / Year - 365 Days) [Save 66%]'
     : 'Monthly Pass ($5 / 30 Days)';
 
-  const subject = encodeURIComponent('[QuickSign Pro] License Key Order');
+  const subject = encodeURIComponent('[QuickSignPDF Pro] License Key Order');
   const emailToUse = userEmail || (currentUser ? currentUser.email : '');
   const body = encodeURIComponent(
-    `Hi Amran,\n\nI would like to upgrade to QuickSign Pro:\n- Selected Plan: ${planText}\n- My QuickSign Account Email: ${emailToUse || '(Please enter your account email here)'}\n- Preferred Payment Method: PayPal / Bank Transfer\n\nPlease send me your transfer details so I can complete the payment and receive my activation key.\n\nThank you!`
+    `Hi Amran,\n\nI would like to upgrade to QuickSignPDF Pro:\n- Selected Plan: ${planText}\n- My QuickSignPDF Account Email: ${emailToUse || '(Please enter your account email here)'}\n- Preferred Payment Method: PayPal / Bank Transfer\n\nPlease send me your transfer details so I can complete the payment and receive my activation key.\n\nThank you!`
   );
 
   return `mailto:support@example.com?subject=${subject}&body=${body}`;
@@ -464,7 +464,7 @@ async function loadMyRooms() {
           <div class="room-info">
             <div class="room-name">${escapeHtml(room.title)}</div>
             <div class="room-meta">
-              <span>📄 Page ${room.targetPage} of ${room.totalPages}</span>
+              <span>${room.targetPage ? `📄 Page ${room.targetPage} of ${room.totalPages}` : `📄 All ${room.totalPages} pages`}</span>
               <span>•</span>
               <span>${statusHtml}</span>
             </div>
@@ -606,16 +606,17 @@ async function handleFileSelected(file) {
       detectedTotalPages = pdfDoc.numPages;
 
       targetPageInput.max = detectedTotalPages;
-      targetPageInput.value = detectedTotalPages;
+      targetPageInput.value = '';
+      targetPageInput.placeholder = `e.g. ${detectedTotalPages}`;
       pageHintText.textContent = `Total pages: ${detectedTotalPages}`;
       previewDetails.textContent = `${sizeMB} MB • ${detectedTotalPages} page${detectedTotalPages > 1 ? 's' : ''}`;
     } else {
       pageHintText.textContent = 'Page count will be verified on server';
-      targetPageInput.value = 1;
+      targetPageInput.value = '';
     }
   } catch (err) {
     pageHintText.textContent = 'Page count will be verified on server';
-    targetPageInput.value = 1;
+    targetPageInput.value = '';
   }
 
   btnSubmit.disabled = false;
@@ -692,7 +693,7 @@ async function performRoomCreation(otpCode = '') {
   // If free quota exceeded, open account upgrade modal
   if (!currentUser.isProActive && currentUser.lifetimeRoomsUsed >= 1) {
     openAccountModal();
-    showError('Free starter quota reached (1 lifetime room). Upgrade to QuickSign Pro ($20/year or $5/month) or contact support@example.com.');
+    showError('Free starter quota reached (1 lifetime room). Upgrade to QuickSignPDF Pro ($20/year or $5/month) or contact support@example.com.');
     return;
   }
 
@@ -701,7 +702,8 @@ async function performRoomCreation(otpCode = '') {
     return;
   }
 
-  const targetPageVal = parseInt(targetPageInput.value, 10) || 1;
+  const targetPageRaw = targetPageInput.value.trim();
+  const targetPageVal = targetPageRaw ? parseInt(targetPageRaw, 10) : '';
   const docTitleVal = docTitleInput.value.trim() || selectedFile.name.replace(/\.pdf$/i, '');
 
   isSubmitting = true;
@@ -717,7 +719,9 @@ async function performRoomCreation(otpCode = '') {
   const formData = new FormData();
   formData.append('pdf', selectedFile);
   formData.append('title', docTitleVal);
-  formData.append('targetPage', targetPageVal.toString());
+  if (targetPageVal) {
+    formData.append('targetPage', targetPageVal.toString());
+  }
   if (otpCode) {
     formData.append('otpCode', otpCode);
   }

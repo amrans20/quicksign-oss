@@ -47,18 +47,49 @@ test('Auth API: Register, Login, Session Check (/api/auth/me), and Logout', asyn
   assert.strictEqual(meRes.status, 200);
   assert.strictEqual(meData.user.email, testEmail);
 
-  // 3. Save Signature
-  const sigRes = await fetch(`${baseUrl}/api/auth/saved-signature`, {
+  // 3. Save Signature to Slot 1, 2, and 3
+  const sig1 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const sig2 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+  const sigRes1 = await fetch(`${baseUrl}/api/auth/saved-signature`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Cookie: cookieHeader
     },
-    body: JSON.stringify({ signatureData: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' })
+    body: JSON.stringify({ slot: 1, signatureData: sig1 })
   });
-  const sigData = await sigRes.json();
-  assert.strictEqual(sigRes.status, 200);
-  assert.strictEqual(sigData.user.hasSavedSignature, true);
+  const sigData1 = await sigRes1.json();
+  assert.strictEqual(sigRes1.status, 200);
+  assert.strictEqual(sigData1.user.hasSavedSignature, true);
+  assert.strictEqual(sigData1.user.savedSignatures[0], sig1);
+
+  const sigRes2 = await fetch(`${baseUrl}/api/auth/saved-signature`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookieHeader
+    },
+    body: JSON.stringify({ slot: 2, signatureData: sig2 })
+  });
+  const sigData2 = await sigRes2.json();
+  assert.strictEqual(sigRes2.status, 200);
+  assert.strictEqual(sigData2.user.savedSignatures[1], sig2);
+
+  // Delete Slot 1
+  const delRes = await fetch(`${baseUrl}/api/auth/saved-signature`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Cookie: cookieHeader
+    },
+    body: JSON.stringify({ action: 'delete', slot: 1 })
+  });
+  const delData = await delRes.json();
+  assert.strictEqual(delRes.status, 200);
+  assert.strictEqual(delData.user.savedSignatures[0], null);
+  assert.strictEqual(delData.user.savedSignatures[1], sig2);
+  assert.strictEqual(delData.user.hasSavedSignature, true);
 
   // 4. Logout
   const logoutRes = await fetch(`${baseUrl}/api/auth/logout`, {
@@ -78,6 +109,7 @@ test('Auth API: Register, Login, Session Check (/api/auth/me), and Logout', asyn
   assert.strictEqual(loginRes.status, 200);
   assert.strictEqual(loginData.user.email, testEmail);
   assert.strictEqual(loginData.user.hasSavedSignature, true);
+  assert.strictEqual(loginData.user.savedSignatures[1], sig2);
 });
 
 test('Security & IP Rate Limiting: 10 Failed Logins triggers 30-minute lockout (HTTP 429)', async () => {

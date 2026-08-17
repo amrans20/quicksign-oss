@@ -16,7 +16,7 @@ db.exec(`
     title TEXT NOT NULL,
     original_filename TEXT NOT NULL,
     file_path TEXT NOT NULL,
-    target_page INTEGER NOT NULL DEFAULT 1,
+    target_page INTEGER,
     total_pages INTEGER NOT NULL DEFAULT 1,
     admin_key TEXT NOT NULL,
     is_finalized INTEGER NOT NULL DEFAULT 0,
@@ -85,11 +85,45 @@ db.exec(`
 
 // Safe auto-migrations for existing SQLite databases
 try {
+  const tableInfo = db.pragma('table_info(rooms)');
+  const targetPageCol = tableInfo.find(c => c.name === 'target_page');
+  if (targetPageCol && targetPageCol.notnull === 1) {
+    db.exec(`
+      PRAGMA foreign_keys = OFF;
+      CREATE TABLE IF NOT EXISTS rooms_temp_null (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        original_filename TEXT NOT NULL,
+        file_path TEXT NOT NULL,
+        target_page INTEGER,
+        total_pages INTEGER NOT NULL DEFAULT 1,
+        admin_key TEXT NOT NULL,
+        is_finalized INTEGER NOT NULL DEFAULT 0,
+        host_user_id TEXT,
+        created_at TEXT NOT NULL
+      );
+      INSERT INTO rooms_temp_null (id, title, original_filename, file_path, target_page, total_pages, admin_key, is_finalized, host_user_id, created_at)
+        SELECT id, title, original_filename, file_path, target_page, total_pages, admin_key, is_finalized, host_user_id, created_at FROM rooms;
+      DROP TABLE rooms;
+      ALTER TABLE rooms_temp_null RENAME TO rooms;
+      CREATE INDEX IF NOT EXISTS idx_rooms_host_user_id ON rooms(host_user_id);
+      PRAGMA foreign_keys = ON;
+    `);
+  }
+} catch (e) {
+  console.warn('[Database Migration] Rooms table nullable target_page migration:', e.message);
+}
+
+try {
   db.exec(`ALTER TABLE signatures ADD COLUMN show_name INTEGER NOT NULL DEFAULT 0;`);
 } catch (e) {}
 
 try {
   db.exec(`ALTER TABLE rooms ADD COLUMN host_user_id TEXT;`);
+} catch (e) {}
+
+try {
+  db.exec(`ALTER TABLE users ADD COLUMN saved_signatures TEXT;`);
 } catch (e) {}
 
 try {
@@ -102,8 +136,13 @@ export const RoomModel = {
       INSERT INTO rooms (id, title, original_filename, file_path, target_page, total_pages, admin_key, is_finalized, host_user_id, created_at)
       VALUES (@id, @title, @originalFilename, @filePath, @targetPage, @totalPages, @adminKey, 0, @hostUserId, @createdAt)
     `);
+    const cleanTargetPage = (room.targetPage === null || room.targetPage === undefined || room.targetPage === 0 || isNaN(Number(room.targetPage))) 
+      ? null 
+      : Number(room.targetPage);
+
     stmt.run({
       ...room,
+      targetPage: cleanTargetPage,
       hostUserId: room.hostUserId || null
     });
     return this.getById(room.id);
@@ -211,10 +250,46 @@ export const UserModel = {
   },
 
   saveSignature(id, signatureDataUrl) {
+    return this.saveSignatureSlot(id, 1, signatureDataUrl);
+  },
+
+  getSavedSignatures(id) {
+    const user = this.getById(id);
+    if (!user) return [null, null, null];
+    const slots = [null, null, null];
+    if (user.saved_signatures) {
+      try {
+        const parsed = JSON.parse(user.saved_signatures);
+        if (Array.isArray(parsed)) {
+          slots[0] = parsed[0] || null;
+          slots[1] = parsed[1] || null;
+          slots[2] = parsed[2] || null;
+        }
+      } catch (e) {}
+    } else if (user.saved_signature_url) {
+      slots[0] = user.saved_signature_url;
+    }
+    return slots;
+  },
+
+  saveSignatureSlot(id, slotIndex, signatureDataUrl) {
+    const user = this.getById(id);
+    if (!user) return null;
     const now = new Date().toISOString();
-    const stmt = db.prepare('UPDATE users SET saved_signature_url = ?, updated_at = ? WHERE id = ?');
-    stmt.run(signatureDataUrl, now, id);
+    const slots = this.getSavedSignatures(id);
+    const idx = Math.max(0, Math.min(2, (Number(slotIndex) || 1) - 1));
+    slots[idx] = signatureDataUrl || null;
+
+    const savedSignaturesJson = JSON.stringify(slots);
+    const legacyUrl = slots[0] || null;
+
+    const stmt = db.prepare('UPDATE users SET saved_signatures = ?, saved_signature_url = ?, updated_at = ? WHERE id = ?');
+    stmt.run(savedSignaturesJson, legacyUrl, now, id);
     return this.getById(id);
+  },
+
+  deleteSignatureSlot(id, slotIndex) {
+    return this.saveSignatureSlot(id, slotIndex, null);
   },
 
   incrementLifetimeRooms(id) {

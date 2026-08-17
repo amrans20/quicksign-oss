@@ -10,6 +10,10 @@
   const btnSignerAuth = document.getElementById('btnSignerAuth');
   const completionModal = document.getElementById('completionModal');
   const btnCloseCompletionModal = document.getElementById('btnCloseCompletionModal');
+  const btnCloseCompletionModalPro = document.getElementById('btnCloseCompletionModalPro');
+  const btnSignAnotherPage = document.getElementById('btnSignAnotherPage');
+  const completionUpsellSection = document.getElementById('completionUpsellSection');
+  const completionProSection = document.getElementById('completionProSection');
   const toast = document.getElementById('toast');
 
   const pathParts = window.location.pathname.split('/');
@@ -54,9 +58,23 @@
     });
   }
 
-  if (btnCloseCompletionModal && completionModal) {
-    btnCloseCompletionModal.addEventListener('click', () => {
+  function closeCompletionModalAndContinue() {
+    if (completionModal) {
       completionModal.classList.remove('active');
+    }
+    resetActionBarToDefault('✍️ Add Another Signature');
+  }
+
+  if (btnCloseCompletionModal) {
+    btnCloseCompletionModal.addEventListener('click', closeCompletionModalAndContinue);
+  }
+  if (btnCloseCompletionModalPro) {
+    btnCloseCompletionModalPro.addEventListener('click', closeCompletionModalAndContinue);
+  }
+  if (btnSignAnotherPage) {
+    btnSignAnotherPage.addEventListener('click', () => {
+      closeCompletionModalAndContinue();
+      showToast('Scroll to any page to place your next signature.');
     });
   }
 
@@ -72,11 +90,17 @@
       roomData = await res.json();
 
       docTitleEl.textContent = `${roomData.title} (${roomData.totalPages} pages)`;
-      jumpPageNumEl.textContent = `Page ${roomData.targetPage}`;
 
-      btnJumpToTarget.addEventListener('click', () => {
-        scrollToPage(roomData.targetPage);
-      });
+      const hasTarget = roomData.targetPage && Number(roomData.targetPage) > 0 && Number(roomData.targetPage) <= roomData.totalPages;
+      if (hasTarget) {
+        jumpPageNumEl.textContent = `Page ${roomData.targetPage}`;
+        btnJumpToTarget.style.display = 'inline-flex';
+        btnJumpToTarget.addEventListener('click', () => {
+          scrollToPage(roomData.targetPage);
+        });
+      } else {
+        btnJumpToTarget.style.display = 'none';
+      }
 
       // 2. Load PDF Document
       const loadingTask = pdfjsLib.getDocument(`/api/rooms/${roomId}/pdf`);
@@ -88,9 +112,11 @@
       renderExistingSignatures(roomData.signatures || []);
       setInterval(pollPeerSignatures, 5000);
 
-      setTimeout(() => {
-        scrollToPage(roomData.targetPage, 'smooth');
-      }, 500);
+      if (hasTarget) {
+        setTimeout(() => {
+          scrollToPage(roomData.targetPage, 'smooth');
+        }, 500);
+      }
 
     } catch (err) {
       console.error('Init error:', err);
@@ -330,15 +356,56 @@
     scalePercentLabel.textContent = `${percent}%`;
   }
 
+  function getCurrentVisiblePage() {
+    let bestPage = 1;
+    let maxVisibleHeight = 0;
+    if (!pdfContainer) return 1;
+    const containerRect = pdfContainer.getBoundingClientRect();
+
+    for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+      const pageObj = pageWrappers[pageNum];
+      if (!pageObj || !pageObj.wrapper) continue;
+      const r = pageObj.wrapper.getBoundingClientRect();
+      const visibleTop = Math.max(containerRect.top, r.top);
+      const visibleBottom = Math.min(containerRect.bottom, r.bottom);
+      const visibleHeight = Math.max(0, visibleBottom - visibleTop);
+      if (visibleHeight > maxVisibleHeight) {
+        maxVisibleHeight = visibleHeight;
+        bestPage = pageNum;
+      }
+    }
+    return bestPage;
+  }
+
+  function resetActionBarToDefault(buttonText = '✍️ Add My Signature') {
+    if (btnOpenSignModal) {
+      btnOpenSignModal.style.display = 'inline-flex';
+      btnOpenSignModal.innerHTML = `<span>${buttonText}</span>`;
+      btnOpenSignModal.disabled = false;
+    }
+    if (placementGuideText) placementGuideText.style.display = 'none';
+    if (scaleControls) scaleControls.style.display = 'none';
+    if (btnConfirmPlacement) {
+      btnConfirmPlacement.style.display = 'none';
+      btnConfirmPlacement.disabled = false;
+      btnConfirmPlacement.textContent = '✓ Submit & Lock Signature';
+    }
+  }
+
   function startPlacement(sigResult) {
-    scrollToPage(roomData.targetPage);
+    const hasTarget = roomData.targetPage && Number(roomData.targetPage) > 0 && Number(roomData.targetPage) <= pdfDoc.numPages;
+    const defaultPage = hasTarget ? Number(roomData.targetPage) : getCurrentVisiblePage();
+
+    if (hasTarget) {
+      scrollToPage(defaultPage);
+    }
 
     if (currentPlacement && currentPlacement.element) {
       currentPlacement.element.remove();
     }
 
-    const defaultPage = roomData.targetPage;
     const targetObj = pageWrappers[defaultPage];
+    if (!targetObj || !targetObj.overlay) return;
     const overlayRect = targetObj.overlay.getBoundingClientRect();
     const pageAspect = overlayRect.width / overlayRect.height;
     const sigAspect = sigResult.aspectRatio || 2.5;
@@ -641,23 +708,25 @@
 
       showToast('🎉 Signature successfully stamped and locked!');
       
-      if (currentPlacement.element) {
+      if (currentPlacement && currentPlacement.element) {
         currentPlacement.element.remove();
       }
       currentPlacement = null;
 
       await pollPeerSignatures();
 
-      // Show completed state in bottom bar
-      document.getElementById('signerActionBar').innerHTML = `
-        <div style="color: #4ade80; font-weight: 700; font-size: 0.95rem; display: flex; align-items: center; gap: 0.5rem;">
-          <span>✓</span>
-          <span>Signature recorded on Page ${payload.page}. You may safely exit.</span>
-        </div>
-      `;
+      // Reset action bar with "Add Another Signature" for continuous multi-page signing
+      resetActionBarToDefault('✍️ Add Another Signature');
 
-      // Trigger reassurance viral completion dialog
+      // Trigger reassurance viral completion dialog with smart Pro detection
       if (completionModal) {
+        const isPro = Boolean(currentUser && currentUser.isProActive);
+        if (completionUpsellSection) {
+          completionUpsellSection.style.display = isPro ? 'none' : 'block';
+        }
+        if (completionProSection) {
+          completionProSection.style.display = isPro ? 'block' : 'none';
+        }
         completionModal.classList.add('active');
       }
 

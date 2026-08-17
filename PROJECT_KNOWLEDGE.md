@@ -1,24 +1,27 @@
-# 📋 QuickSign — Complete Project Knowledge & Architecture Guide
+# 📋 QuickSignPDF — Complete Project Knowledge & Architecture Guide (`v1.0.4`)
 
 > **Primary Audience:** AI Agents & Developers working on this codebase in future sessions.  
-> **Repository Name:** `QuickSign` (`onlinesignature`)  
+> **Repository Name:** `QuickSignPDF` (`onlinesignature`)  
+> **Current Version:** `v1.0.4` (Git Tags: [`v1.0.3`](https://github.com/amrans20/quicksign/releases/tag/v1.0.3), `v1.0.4`, Branches: `main`, `v1.0.3`)  
 > **Local Workspace:** `d:\Downloads\chrome\sidehustle\onlinesignature`  
 > **Target Ubuntu Server:** `/opt/quicksign`  
 > **Daemon Supervisor:** `scripts/quicksign_web_wrapper.sh`  
+> **Founder / Support:** `support@example.com`
 
 ---
 
 ## 1. Project Overview & Core Mission
 
-**QuickSign** is a lightweight, zero-maintenance, self-hosted web application designed to eliminate serial signature bottlenecks on multi-page PDF documents (e.g. 10–30+ pages).
+**QuickSignPDF** is a lightweight, zero-maintenance, self-hosted web application designed to eliminate serial signature bottlenecks on multi-page PDF documents (e.g. 10–30+ pages).
 
 - **The Problem:** Traditional signing tools either require expensive enterprise subscriptions, mandatory account creation for all signers, or serial email routing where Signer 2 must wait for Signer 1 to complete before receiving the document.
-- **The QuickSign Solution:**
-  1. Host uploads a multi-page PDF and designates a target signature page (e.g. Page 12 of 15).
+- **The QuickSignPDF Solution:**
+  1. Host uploads a multi-page PDF and optionally designates a target signature page (or leaves blank to start at Page 1).
   2. A **single public share link** is generated.
-  3. Multiple signers can sign the document **in parallel at the exact same time** from mobile or desktop browsers with zero logins.
-  4. Once all signatures are in place, the host finalizes the document with one click, permanently baking all signatures into the vector PDF with pixel-perfect WYSIWYG placement.
-  5. 100% free permanent HTTPS domain via **Cloudflare Worker Reverse Proxy** (`https://quicksign.example.workers.dev`) backed by ephemeral Cloudflare Quick Tunnels.
+  3. Multiple signers can sign the document **in parallel at the exact same time** from mobile or desktop browsers with zero mandatory logins.
+  4. Signers can use **3-slot signature presets** (`Slot 1`, `Slot 2`, `Slot 3`) to sign multiple pages continuously without page reloads.
+  5. Once all signatures are in place, the host finalizes the document with one click, permanently baking all signatures into the vector PDF with pixel-perfect WYSIWYG placement.
+  6. 100% free permanent HTTPS domain via **Cloudflare Worker Reverse Proxy** (`https://quicksign.example.workers.dev`) backed by ephemeral Cloudflare Quick Tunnels.
 
 ---
 

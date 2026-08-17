@@ -90,6 +90,20 @@ export const AuthService = {
     const expiresAt = user.expires_at ? new Date(user.expires_at) : null;
     const isProActive = Boolean(expiresAt && expiresAt > now);
 
+    let savedSignatures = [null, null, null];
+    if (user.saved_signatures) {
+      try {
+        const parsed = JSON.parse(user.saved_signatures);
+        if (Array.isArray(parsed)) {
+          savedSignatures = [parsed[0] || null, parsed[1] || null, parsed[2] || null];
+        }
+      } catch (e) {}
+    } else if (user.saved_signature_url) {
+      savedSignatures[0] = user.saved_signature_url;
+    }
+
+    const hasSavedSignature = Boolean(savedSignatures[0] || savedSignatures[1] || savedSignatures[2]);
+
     return {
       id: user.id,
       email: user.email,
@@ -101,8 +115,9 @@ export const AuthService = {
       expiresAt: user.expires_at || null,
       isProActive,
       lifetimeRoomsUsed: user.lifetime_rooms_used || 0,
-      hasSavedSignature: Boolean(user.saved_signature_url),
-      savedSignatureUrl: user.saved_signature_url || null,
+      hasSavedSignature,
+      savedSignatureUrl: savedSignatures[0] || null,
+      savedSignatures,
       createdAt: user.created_at
     };
   }

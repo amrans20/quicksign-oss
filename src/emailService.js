@@ -55,13 +55,13 @@ export const EmailService = {
   async sendOtpEmail(email, otpCode, purpose = 'verify_email') {
     const cleanEmail = email.toLowerCase().trim();
     const subject = purpose === 'reset_password' 
-      ? 'QuickSign — Password Reset Code' 
-      : 'QuickSign — Your 6-Digit Verification Code';
+      ? 'QuickSignPDF — Password Reset Code' 
+      : 'QuickSignPDF — Your 6-Digit Verification Code';
 
     const html = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 500px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
         <div style="text-align: center; margin-bottom: 20px;">
-          <h2 style="color: #0f172a; margin: 0; font-size: 24px;">QuickSign</h2>
+          <h2 style="color: #0f172a; margin: 0; font-size: 24px;">QuickSignPDF</h2>
           <p style="color: #64748b; font-size: 14px; margin-top: 4px;">Multi-Party Parallel PDF Document Signer</p>
         </div>
         <div style="background: #f8fafc; border-radius: 8px; padding: 20px; text-align: center; margin-bottom: 20px;">
@@ -80,7 +80,7 @@ export const EmailService = {
     if (transporter) {
       try {
         await transporter.sendMail({
-          from: `"QuickSign" <${GMAIL_USER}>`,
+          from: `"QuickSignPDF" <${GMAIL_USER}>`,
           to: cleanEmail,
           subject,
           html

@@ -391,15 +391,23 @@ app.post('/api/auth/saved-signature', (req, res) => {
     return res.status(401).json({ error: 'Please log in to save your signature.' });
   }
 
-  const { signatureData } = req.body;
-  if (!signatureData) {
-    return res.status(400).json({ error: 'Signature data is required.' });
+  const { signatureData, slot, action } = req.body;
+  const slotNum = Math.max(1, Math.min(3, parseInt(slot, 10) || 1));
+
+  let updatedUser;
+  if (action === 'delete') {
+    updatedUser = UserModel.deleteSignatureSlot(req.user.id, slotNum);
+  } else {
+    if (!signatureData) {
+      return res.status(400).json({ error: 'Signature data is required.' });
+    }
+    updatedUser = UserModel.saveSignatureSlot(req.user.id, slotNum, signatureData);
   }
 
-  const updatedUser = UserModel.saveSignature(req.user.id, signatureData);
   res.json({
     success: true,
-    user: AuthService.sanitizeUser(updatedUser)
+    user: AuthService.sanitizeUser(updatedUser),
+    savedSignatures: UserModel.getSavedSignatures(req.user.id)
   });
 });
 
@@ -540,12 +548,18 @@ app.post('/api/rooms', upload.single('pdf'), async (req, res) => {
     console.log(`[QuickSign API] 📑 Total pages detected: ${totalPages}`);
 
     const title = req.body.title || req.file.originalname.replace(/\.pdf$/i, '');
-    let targetPage = parseInt(req.body.targetPage, 10);
-    if (isNaN(targetPage) || targetPage < 1 || targetPage > totalPages) {
-      console.log(`[QuickSign API] ℹ️ Target page input "${req.body.targetPage}" adjusted to ${totalPages}`);
-      targetPage = totalPages;
+    let targetPage = null;
+    if (req.body.targetPage !== undefined && req.body.targetPage !== null && String(req.body.targetPage).trim() !== '') {
+      const parsedPage = parseInt(req.body.targetPage, 10);
+      if (!isNaN(parsedPage) && parsedPage >= 1 && parsedPage <= totalPages) {
+        targetPage = parsedPage;
+        console.log(`[QuickSign API] 🎯 Designated signature target page: Page ${targetPage}`);
+      } else {
+        console.log(`[QuickSign API] ℹ️ Target page input "${req.body.targetPage}" adjusted to ${totalPages}`);
+        targetPage = totalPages;
+      }
     } else {
-      console.log(`[QuickSign API] 🎯 Designated signature target page: Page ${targetPage}`);
+      console.log(`[QuickSign API] ℹ️ No designated target page specified; document will start at Page 1`);
     }
 
     const adminKey = 'adm_' + uuidv4().replace(/-/g, '').slice(0, 16);

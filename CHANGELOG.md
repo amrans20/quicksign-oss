@@ -5,6 +5,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [1.0.4] - 2026-08-17
+
+### Added
+- **Rebranding to QuickSignPDF:** Updated brand name to **QuickSignPDF** across all user interfaces, email notifications, browser titles, and footers.
+- **3-Slot Multi-Signature Preset Management:** Users can now store, switch between, and manage up to 3 saved signatures (`Slot 1`, `Slot 2`, `Slot 3`) in SQLite (`users.saved_signatures`) with `localStorage` persistence for guest signers.
+- **Continuous Multi-Page Signing Workflow:** Signers can immediately continue signing multiple pages in long documents via the `"✍️ Sign Another Page"` action without reloading the page.
+- **Smart Pro Reassurance Modal:** Automatically hides upsell pitches for authenticated Pro users upon signature completion, providing a clean confirmation with quick navigation back to the host dashboard.
+- **Optional Designated Signature Page:** Room creation now defaults to full-document mode (starting at Page 1) if no specific target page is specified by the host.
+
+### Fixed
+- **Canvas Drawing Tab Switch Lifecycle Bug:** Fixed hidden canvas dimension collapse ($0\times 0$) and 2D transform corruption when switching to the Draw tab from the Saved signature tab.
+- **Mobile Header Navigation Collision:** Redesigned `.app-header` on mobile viewports ($\le 640\text{px}$) with clean horizontal flex alignment for `"💬 Contact Support"`, eliminating line wrapping and element overlap.
+
+### Removed
+- Removed unused legacy `sample-tele/` directory from repository.
+
+---
+
 ## [1.0.3] - 2026-08-16
 
 ### Added

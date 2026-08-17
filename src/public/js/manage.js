@@ -44,7 +44,7 @@ async function fetchRoomState() {
     const data = await res.json();
 
     docTitleHeading.textContent = data.title;
-    docSubInfo.textContent = `File: ${data.originalFilename} • Total Pages: ${data.totalPages} • Designated Signature Page: Page ${data.targetPage}`;
+    docSubInfo.textContent = `File: ${data.originalFilename} • Total Pages: ${data.totalPages}${data.targetPage ? ` • Designated Signature Page: Page ${data.targetPage}` : ''}`;
     
     // Resolve dynamic public URL
     const publicShareUrl = `${window.location.origin}/sign/${roomId}`;

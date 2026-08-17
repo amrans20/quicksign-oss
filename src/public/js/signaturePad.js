@@ -1,4 +1,4 @@
-// Signature Pad Canvas & Generator with Saved Signature Support
+// QuickSignPDF Signature Pad Canvas & Generator with 3-Slot Saved Signature Support
 class SignaturePadController {
   constructor() {
     this.canvas = document.getElementById('signatureCanvas');
@@ -16,9 +16,9 @@ class SignaturePadController {
     this.drawSection = document.getElementById('drawSection');
     this.typeSection = document.getElementById('typeSection');
     this.uploadSection = document.getElementById('uploadSection');
-    this.savedSignaturePreviewImg = document.getElementById('savedSignaturePreviewImg');
-    this.saveToAccountRow = document.getElementById('saveToAccountRow');
-    this.chkSaveToAccount = document.getElementById('chkSaveToAccount');
+    
+    // Slot UI elements
+    this.saveSlotSelect = document.getElementById('saveSlotSelect');
     
     // Type mode elements
     this.typePreview = document.getElementById('typePreview');
@@ -48,18 +48,29 @@ class SignaturePadController {
     this.points = [];
     this.onSignatureReady = null;
 
+    // 3-Slot Saved Signatures (Slot 1, Slot 2, Slot 3)
+    this.LOCAL_STORAGE_KEY = 'quicksign_saved_signatures_v1';
+    this.slots = [null, null, null];
+    this.activeSlot = 1;
+
     // Upload state
     this.uploadedImage = null;
     this.uploadedFileName = '';
-    this.savedSignatureUrl = null;
     this.currentUser = null;
 
     this.init();
   }
 
   init() {
+    this.loadLocalStorageSlots();
+    this.setupSlotsUI();
+
     this.resizeCanvas();
-    window.addEventListener('resize', () => this.resizeCanvas());
+    window.addEventListener('resize', () => {
+      if (this.mode === 'draw' && this.modal.classList.contains('active')) {
+        this.resizeCanvas();
+      }
+    });
 
     // Event Listeners for Drawing
     this.canvas.addEventListener('mousedown', (e) => this.startStroke(e));
@@ -88,7 +99,7 @@ class SignaturePadController {
 
     // Ink color selection
     document.querySelectorAll('.color-dot').forEach(btn => {
-      btn.addEventListener('click', (e) => {
+      btn.addEventListener('click', () => {
         document.querySelectorAll('.color-dot').forEach(b => {
           b.style.boxShadow = 'none';
         });
@@ -142,8 +153,124 @@ class SignaturePadController {
 
     this.btnApply.addEventListener('click', () => this.handleApply());
 
-    // Check user session for saved signature
+    // Check user session for saved signatures
     this.fetchUserSession();
+  }
+
+  loadLocalStorageSlots() {
+    try {
+      const stored = localStorage.getItem(this.LOCAL_STORAGE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          this.slots = [parsed[0] || null, parsed[1] || null, parsed[2] || null];
+        }
+      }
+    } catch (e) {}
+  }
+
+  saveLocalStorageSlots() {
+    try {
+      localStorage.setItem(this.LOCAL_STORAGE_KEY, JSON.stringify(this.slots));
+    } catch (e) {}
+  }
+
+  setupSlotsUI() {
+    for (let slotNum = 1; slotNum <= 3; slotNum++) {
+      const card = document.getElementById(`slotCard${slotNum}`);
+      const clearBtn = document.querySelector(`.btn-clear-slot[data-slot="${slotNum}"]`);
+
+      if (card) {
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.btn-clear-slot')) return;
+          this.selectSlot(slotNum);
+        });
+      }
+
+      if (clearBtn) {
+        clearBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.clearSlot(slotNum);
+        });
+      }
+    }
+
+    this.renderSlotsUI();
+  }
+
+  selectSlot(slotNum) {
+    this.activeSlot = slotNum;
+    if (this.saveSlotSelect) {
+      this.saveSlotSelect.value = slotNum.toString();
+    }
+    this.renderSlotsUI();
+  }
+
+  async clearSlot(slotNum) {
+    const idx = slotNum - 1;
+    this.slots[idx] = null;
+    this.saveLocalStorageSlots();
+
+    if (this.currentUser) {
+      try {
+        await fetch('/api/auth/saved-signature', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete', slot: slotNum })
+        });
+      } catch (e) {}
+    }
+
+    this.renderSlotsUI();
+  }
+
+  renderSlotsUI() {
+    let hasAnySaved = false;
+
+    for (let slotNum = 1; slotNum <= 3; slotNum++) {
+      const idx = slotNum - 1;
+      const dataUrl = this.slots[idx];
+      const card = document.getElementById(`slotCard${slotNum}`);
+      const img = document.getElementById(`slotImg${slotNum}`);
+      const emptyText = document.getElementById(`slotEmpty${slotNum}`);
+      const clearBtn = document.querySelector(`.btn-clear-slot[data-slot="${slotNum}"]`);
+
+      if (card) {
+        if (this.activeSlot === slotNum) {
+          card.classList.add('active');
+        } else {
+          card.classList.remove('active');
+        }
+      }
+
+      if (dataUrl) {
+        hasAnySaved = true;
+        if (img) {
+          img.src = dataUrl;
+          img.style.display = 'block';
+        }
+        if (emptyText) emptyText.style.display = 'none';
+        if (clearBtn) clearBtn.style.display = 'inline-block';
+      } else {
+        if (img) {
+          img.src = '';
+          img.style.display = 'none';
+        }
+        if (emptyText) emptyText.style.display = 'block';
+        if (clearBtn) clearBtn.style.display = 'none';
+      }
+    }
+
+    if (this.tabSaved) {
+      if (hasAnySaved) {
+        this.tabSaved.style.display = 'block';
+      } else {
+        this.tabSaved.style.display = 'none';
+        if (this.mode === 'saved') {
+          this.switchMode('draw');
+        }
+      }
+    }
   }
 
   async fetchUserSession() {
@@ -152,15 +279,26 @@ class SignaturePadController {
       const data = await res.json();
       if (data.user) {
         this.currentUser = data.user;
-        if (this.saveToAccountRow) this.saveToAccountRow.style.display = 'flex';
 
-        if (data.user.savedSignatureUrl) {
-          this.savedSignatureUrl = data.user.savedSignatureUrl;
-          if (this.tabSaved) {
-            this.tabSaved.style.display = 'block';
-            this.savedSignaturePreviewImg.src = this.savedSignatureUrl;
-            this.switchMode('saved');
-          }
+        if (data.user.savedSignatures && Array.isArray(data.user.savedSignatures)) {
+          // Merge server slots with local
+          this.slots = [
+            data.user.savedSignatures[0] || this.slots[0],
+            data.user.savedSignatures[1] || this.slots[1],
+            data.user.savedSignatures[2] || this.slots[2]
+          ];
+          this.saveLocalStorageSlots();
+        } else if (data.user.savedSignatureUrl) {
+          this.slots[0] = data.user.savedSignatureUrl;
+          this.saveLocalStorageSlots();
+        }
+
+        this.renderSlotsUI();
+
+        // Default to saved tab if user has a saved signature in slot 1
+        if (this.slots[0] || this.slots[1] || this.slots[2]) {
+          this.activeSlot = this.slots[0] ? 1 : (this.slots[1] ? 2 : 3);
+          this.switchMode('saved');
         }
       }
     } catch (e) {}
@@ -168,9 +306,14 @@ class SignaturePadController {
 
   resizeCanvas() {
     const rect = this.canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+
     const dpr = window.devicePixelRatio || 2;
     this.canvas.width = rect.width * dpr;
     this.canvas.height = rect.height * dpr;
+    
+    // Reset transform before scaling to prevent cumulative scale bug
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.ctx.scale(dpr, dpr);
     this.ctx.lineCap = 'round';
     this.ctx.lineJoin = 'round';
@@ -264,9 +407,12 @@ class SignaturePadController {
     if (mode === 'saved' && this.tabSaved) {
       this.tabSaved.classList.add('active');
       if (this.savedSection) this.savedSection.style.display = 'block';
+      this.renderSlotsUI();
     } else if (mode === 'draw') {
       if (this.tabDraw) this.tabDraw.classList.add('active');
       if (this.drawSection) this.drawSection.style.display = 'block';
+      // Critical Fix for Bug #4: Ensure canvas dimensions are refreshed when revealed
+      setTimeout(() => this.resizeCanvas(), 30);
     } else if (mode === 'type') {
       if (this.tabType) this.tabType.classList.add('active');
       if (this.typeSection) this.typeSection.style.display = 'block';
@@ -461,11 +607,12 @@ class SignaturePadController {
     let aspectRatio = 2.5;
 
     if (this.mode === 'saved') {
-      if (!this.savedSignatureUrl) {
-        alert('No saved signature found.');
+      const activeData = this.slots[this.activeSlot - 1];
+      if (!activeData) {
+        alert(`Slot ${this.activeSlot} is empty. Please switch to Draw, Type, or Upload to create a signature.`);
         return;
       }
-      signatureDataUrl = this.savedSignatureUrl;
+      signatureDataUrl = activeData;
       aspectRatio = 2.5;
     } else if (this.mode === 'draw') {
       if (!this.hasDrawn) {
@@ -509,17 +656,27 @@ class SignaturePadController {
       aspectRatio = cropResult.aspectRatio;
     }
 
-    // Save to account if requested
-    if (this.currentUser && this.chkSaveToAccount && this.chkSaveToAccount.checked && signatureDataUrl) {
-      try {
-        await fetch('/api/auth/saved-signature', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ signatureData: signatureDataUrl })
-        });
-        this.savedSignatureUrl = signatureDataUrl;
-        if (this.tabSaved) this.tabSaved.style.display = 'block';
-      } catch (e) {}
+    // Save to chosen slot if not in saved mode
+    if (this.mode !== 'saved' && this.saveSlotSelect && signatureDataUrl) {
+      const selectedSlotVal = this.saveSlotSelect.value;
+      if (selectedSlotVal !== '0') {
+        const slotNum = parseInt(selectedSlotVal, 10) || 1;
+        this.slots[slotNum - 1] = signatureDataUrl;
+        this.saveLocalStorageSlots();
+        this.activeSlot = slotNum;
+
+        if (this.currentUser) {
+          try {
+            await fetch('/api/auth/saved-signature', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ slot: slotNum, signatureData: signatureDataUrl })
+            });
+          } catch (e) {}
+        }
+
+        this.renderSlotsUI();
+      }
     }
 
     const showName = this.chkShowName ? this.chkShowName.checked : false;

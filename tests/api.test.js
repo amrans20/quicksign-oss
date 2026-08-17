@@ -87,3 +87,35 @@ test('End-to-End Core Lifecycle: Room creation, signature submission, finalizati
   // Cleanup
   fs.rmSync(roomDir, { recursive: true, force: true });
 });
+
+test('Optional Target Page: Room without designated signature page', async () => {
+  const roomId = 'room_optional_' + Date.now();
+  const roomDir = path.join(UPLOADS_DIR, roomId);
+  fs.mkdirSync(roomDir, { recursive: true });
+
+  const pdfDoc = await PDFDocument.create();
+  pdfDoc.addPage([595, 842]);
+  const sourcePath = path.join(roomDir, 'source.pdf');
+  fs.writeFileSync(sourcePath, await pdfDoc.save());
+
+  const room = RoomModel.create({
+    id: roomId,
+    title: 'Undesignated Contract',
+    originalFilename: 'undesignated.pdf',
+    filePath: sourcePath,
+    targetPage: null,
+    totalPages: 1,
+    adminKey: 'adm_secret_key_opt',
+    createdAt: new Date().toISOString()
+  });
+
+  assert.equal(room.id, roomId);
+  assert.equal(room.target_page, null);
+  assert.equal(room.total_pages, 1);
+
+  const fetched = RoomModel.getById(roomId);
+  assert.equal(fetched.target_page, null);
+
+  fs.rmSync(roomDir, { recursive: true, force: true });
+});
+

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>QuickSign - Easy Multi-Party Parallel PDF Signing</title>
+  <title>QuickSignPDF - Easy Multi-Party Parallel PDF Signing</title>
   <link rel="stylesheet" href="/css/style.css">
   <!-- Load PDF.js for instant client-side page detection before upload -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -14,12 +14,12 @@
   <header class="app-header">
     <a href="/" class="brand">
       <div class="brand-icon">✍️</div>
-      <span>QuickSign</span>
+      <span>QuickSign<span style="color: var(--primary); font-weight: 800;">PDF</span></span>
     </a>
 
     <div class="nav-actions" id="navActions">
-      <a href="mailto:support@example.com?subject=QuickSign%20Support%20Inquiry" class="support-badge" id="headerSupportBadge">
-        <span>💬 Support</span>
+      <a href="mailto:support@example.com?subject=QuickSignPDF%20Support%20Inquiry" class="support-badge" id="headerSupportBadge">
+        <span>💬 Contact Support</span>
       </a>
 
       <!-- Guest State -->
@@ -83,12 +83,12 @@
         </div>
 
         <div class="form-group" id="targetPageGroup" style="display: none;">
-          <label class="form-label" for="targetPage">Designated Signature Page</label>
+          <label class="form-label" for="targetPage">Designated Signature Page (Optional)</label>
           <div style="display: flex; gap: 0.75rem; align-items: center;">
-            <input type="number" class="form-input" id="targetPage" min="1" value="1" style="max-width: 140px;">
+            <input type="number" class="form-input" id="targetPage" min="1" placeholder="e.g. 12" style="max-width: 140px;">
             <span class="form-hint" id="pageHintText">Total pages: -</span>
           </div>
-          <div class="form-hint">Signers will see a quick-jump button to navigate directly to this page.</div>
+          <div class="form-hint">Leave blank to start at Page 1, or enter a page number for signers to jump directly to.</div>
         </div>
 
         <!-- Upload Progress Indicator -->
@@ -126,9 +126,9 @@
     
     <!-- Footer -->
     <footer style="margin-top: 3rem; padding: 1.5rem 0; text-align: center; border-top: 1px solid var(--border); font-size: 0.825rem; color: var(--text-secondary); display: flex; flex-direction: column; align-items: center; gap: 0.4rem;">
-      <div style="font-weight: 600; color: var(--text-primary);">QuickSign • Zero-Friction Multi-Party PDF Signing</div>
+      <div style="font-weight: 600; color: var(--text-primary);">QuickSignPDF • Zero-Friction Multi-Party PDF Signing</div>
       <div>
-        Questions or custom team licensing? <a href="mailto:support@example.com?subject=QuickSign%20Inquiry" style="color: var(--primary); text-decoration: none; font-weight: 600;">support@example.com</a>
+        Questions or custom team licensing? <a href="mailto:support@example.com?subject=QuickSignPDF%20Inquiry" style="color: var(--primary); text-decoration: none; font-weight: 600;">support@example.com</a>
       </div>
     </footer>
   </main>
@@ -237,7 +237,7 @@
           <div class="pricing-feature-item"><span>✓</span> High-DPI Vector Export</div>
         </div>
 
-        <a href="mailto:support@example.com?subject=[QuickSign%20Pro]%20License%20Key%20Order" class="btn btn-success btn-block" id="btnBuyProMailto" style="text-decoration: none; text-align: center; justify-content: center; font-weight: 700; gap: 0.5rem;">
+        <a href="mailto:support@example.com?subject=[QuickSignPDF%20Pro]%20License%20Key%20Order" class="btn btn-success btn-block" id="btnBuyProMailto" style="text-decoration: none; text-align: center; justify-content: center; font-weight: 700; gap: 0.5rem;">
           <span>📧 Get Pro License (PayPal / Transfer)</span>
         </a>
         <div style="font-size: 0.72rem; color: var(--text-secondary); text-align: center; margin-top: 0.4rem;">

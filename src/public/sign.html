@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
-  <title>Sign Document - QuickSign</title>
+  <title>Sign Document - QuickSignPDF</title>
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/viewer.css">
   <!-- PDF.js CDN -->
@@ -102,11 +102,44 @@
           <button type="button" class="modal-tab" id="tabUpload">Upload Image</button>
         </div>
 
-        <!-- Saved Signature Mode -->
+        <!-- Saved Signature Mode (3 Slots) -->
         <div id="savedSection" style="display: none;">
-          <div style="border: 2px dashed #3b82f6; border-radius: var(--radius-md); padding: 1.5rem; text-align: center; background: #eff6ff;">
-            <img id="savedSignaturePreviewImg" src="" alt="Saved Signature" style="max-height: 100px; max-width: 100%; object-fit: contain;">
-            <div style="font-size: 0.8rem; color: #1d4ed8; margin-top: 0.5rem; font-weight: 600;">⭐ Ready for 1-Click Stamping</div>
+          <div class="saved-slots-container">
+            <div class="saved-slot-card active" data-slot="1" id="slotCard1">
+              <div class="slot-header">
+                <span class="slot-badge">Slot 1</span>
+                <button type="button" class="btn-clear-slot" data-slot="1" title="Clear Slot 1" style="display: none;">&times;</button>
+              </div>
+              <div class="slot-body" id="slotBody1">
+                <img id="slotImg1" src="" alt="Slot 1" class="slot-preview-img" style="display: none;">
+                <div class="slot-empty-text" id="slotEmpty1">+ Empty Slot</div>
+              </div>
+            </div>
+
+            <div class="saved-slot-card" data-slot="2" id="slotCard2">
+              <div class="slot-header">
+                <span class="slot-badge">Slot 2</span>
+                <button type="button" class="btn-clear-slot" data-slot="2" title="Clear Slot 2" style="display: none;">&times;</button>
+              </div>
+              <div class="slot-body" id="slotBody2">
+                <img id="slotImg2" src="" alt="Slot 2" class="slot-preview-img" style="display: none;">
+                <div class="slot-empty-text" id="slotEmpty2">+ Empty Slot</div>
+              </div>
+            </div>
+
+            <div class="saved-slot-card" data-slot="3" id="slotCard3">
+              <div class="slot-header">
+                <span class="slot-badge">Slot 3</span>
+                <button type="button" class="btn-clear-slot" data-slot="3" title="Clear Slot 3" style="display: none;">&times;</button>
+              </div>
+              <div class="slot-body" id="slotBody3">
+                <img id="slotImg3" src="" alt="Slot 3" class="slot-preview-img" style="display: none;">
+                <div class="slot-empty-text" id="slotEmpty3">+ Empty Slot</div>
+              </div>
+            </div>
+          </div>
+          <div style="font-size: 0.8rem; color: #1d4ed8; margin-top: 0.75rem; text-align: center; font-weight: 600;">
+            ⭐ Click a slot to use for stamping, or switch tabs to create/replace
           </div>
         </div>
 
@@ -161,12 +194,17 @@
           </div>
         </div>
 
-        <!-- Save Signature to Account Checkbox (for logged-in user) -->
-        <div id="saveToAccountRow" style="margin-top: 1rem; display: none; align-items: center; gap: 0.5rem;">
-          <input type="checkbox" id="chkSaveToAccount" checked style="width: 16px; height: 16px; cursor: pointer; accent-color: var(--primary);">
-          <label for="chkSaveToAccount" style="font-size: 0.825rem; color: var(--text-primary); font-weight: 500; cursor: pointer; margin-bottom: 0;">
-            Save this signature to my account for 1-click stamping
+        <!-- Save Signature Slot Selector -->
+        <div id="saveSlotRow" style="margin-top: 1rem; display: flex; align-items: center; justify-content: space-between; background: var(--bg-muted); padding: 0.5rem 0.85rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+          <label for="saveSlotSelect" style="font-size: 0.825rem; color: var(--text-primary); font-weight: 600; cursor: pointer; margin-bottom: 0;">
+            💾 Save to Preset Slot:
           </label>
+          <select id="saveSlotSelect" class="form-input" style="width: auto; padding: 0.25rem 0.6rem; font-size: 0.825rem; height: auto;">
+            <option value="1">Slot 1</option>
+            <option value="2">Slot 2</option>
+            <option value="3">Slot 3</option>
+            <option value="0">Do not save</option>
+          </select>
         </div>
       </div>
 
@@ -179,18 +217,24 @@
 
   <!-- Signer Completion / Viral Success Modal -->
   <div class="modal-backdrop" id="completionModal">
-    <div class="modal-box" style="text-align: center;">
+    <div class="modal-box" style="text-align: center; max-width: 440px;">
       <div style="width: 60px; height: 60px; background: var(--success-light); color: var(--success); border-radius: var(--radius-full); display: flex; align-items: center; justify-content: center; font-size: 2rem; margin: 0 auto 1.25rem;">
         ✓
       </div>
       <h3 style="font-size: 1.35rem; font-weight: 800; color: var(--text-primary); margin-bottom: 0.5rem;">
         Signature Confirmed & Saved
       </h3>
-      <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.5; margin-bottom: 1.5rem;">
+      <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.5; margin-bottom: 1.25rem;">
         Your signature has been securely placed on the document. You're all done — <strong style="color: var(--text-primary);">it is completely safe to close this page.</strong>
       </p>
 
-      <div style="border-top: 1px solid var(--border); padding-top: 1.25rem; margin-top: 1rem;">
+      <!-- Continuous Multi-Page Signing Action -->
+      <button type="button" class="btn btn-primary btn-block" id="btnSignAnotherPage" style="margin-bottom: 0.75rem; font-weight: 700;">
+        ✍️ Sign Another Page
+      </button>
+
+      <!-- Upsell Section (Shown for Guest & Free Users) -->
+      <div id="completionUpsellSection" style="border-top: 1px solid var(--border); padding-top: 1.25rem; margin-top: 0.75rem;">
         <p style="font-size: 0.9rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.35rem;">
           📄 Need to collect signatures on your own multi-page PDF?
         </p>
@@ -199,14 +243,25 @@
         </p>
         <div style="display: flex; flex-direction: column; gap: 0.5rem;">
           <a href="/" class="btn btn-primary btn-block">🚀 Create Free Document Room</a>
-          <a href="mailto:support@example.com?subject=[QuickSign%20Pro]%20Signer%20Upgrade%20Inquiry&body=Hi%20Amran,%0D%0A%0D%0AI%20just%20signed%20a%20document%20on%20QuickSign%20and%20would%20like%20to%20get%20QuickSign%20Pro%20($20/year%20Unlimited%20Rooms).%0D%0A%0D%0APlease%20send%20payment%20details." class="btn btn-secondary btn-block btn-sm" style="text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 0.4rem;">
+          <a href="mailto:support@example.com?subject=[QuickSignPDF%20Pro]%20Signer%20Upgrade%20Inquiry&body=Hi%20Amran,%0D%0A%0D%0AI%20just%20signed%20a%20document%20on%20QuickSignPDF%20and%20would%20like%20to%20get%20QuickSignPDF%20Pro%20($20/year%20Unlimited%20Rooms).%0D%0A%0D%0APlease%20send%20payment%20details." class="btn btn-secondary btn-block btn-sm" style="text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 0.4rem;">
             <span>⭐ Get Pro Host ($20/yr)</span>
           </a>
           <button type="button" class="btn btn-secondary btn-block btn-sm" id="btnCloseCompletionModal">Close Window</button>
         </div>
-        <div style="margin-top: 0.75rem; font-size: 0.75rem; color: var(--text-muted);">
-          Questions or help? <a href="mailto:support@example.com?subject=QuickSign%20Support%20Inquiry" style="color: var(--primary); text-decoration: underline;">support@example.com</a>
+      </div>
+
+      <!-- Pro Confirmed Section (Shown for Authenticated Pro Users) -->
+      <div id="completionProSection" style="display: none; border-top: 1px solid var(--border); padding-top: 1.25rem; margin-top: 0.75rem;">
+        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+          <a href="/" class="btn btn-secondary btn-block btn-sm" style="text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 0.4rem;">
+            <span>📁 Go to My Document Rooms</span>
+          </a>
+          <button type="button" class="btn btn-secondary btn-block btn-sm" id="btnCloseCompletionModalPro">Close Window</button>
         </div>
+      </div>
+
+      <div style="margin-top: 0.75rem; font-size: 0.75rem; color: var(--text-muted);">
+        Questions or help? <a href="mailto:support@example.com?subject=QuickSignPDF%20Support%20Inquiry" style="color: var(--primary); text-decoration: underline;">support@example.com</a>
       </div>
     </div>
   </div>
