@@ -13,10 +13,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - **Continuous Multi-Page Signing Workflow:** Signers can immediately continue signing multiple pages in long documents via the `"✍️ Sign Another Page"` action without reloading the page.
 - **Smart Pro Reassurance Modal:** Automatically hides upsell pitches for authenticated Pro users upon signature completion, providing a clean confirmation with quick navigation back to the host dashboard.
 - **Optional Designated Signature Page:** Room creation now defaults to full-document mode (starting at Page 1) if no specific target page is specified by the host.
+- **Centered 2-Line Name & Role under Signature:** When enabled, the signer's name (bold) and optional role/title (regular) are dynamically centered directly beneath the signature in both the live web viewer overlay and the finalized PDF.
 
 ### Fixed
 - **Canvas Drawing Tab Switch Lifecycle Bug:** Fixed hidden canvas dimension collapse ($0\times 0$) and 2D transform corruption when switching to the Draw tab from the Saved signature tab.
 - **Mobile Header Navigation Collision:** Redesigned `.app-header` on mobile viewports ($\le 640\text{px}$) with clean horizontal flex alignment for `"💬 Contact Support"`, eliminating line wrapping and element overlap.
+- **Locked Signature Name Visibility:** Restored visibility and centered positioning for name & role labels on locked signatures in the live web document viewer.
 
 ### Removed
 - Removed unused legacy `sample-tele/` directory from repository.

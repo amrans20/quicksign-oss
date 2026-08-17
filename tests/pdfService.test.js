@@ -126,3 +126,47 @@ test('PdfService: Aspect-ratio preservation test with non-square signature PNG',
   assert.ok(fs.existsSync(finalPath), 'Final PDF with aspect ratio preservation stamped');
   fs.rmSync(testRoomDir, { recursive: true, force: true });
 });
+
+test('PdfService: Centered 2-Line Name and Role text under signature', async () => {
+  const testDoc = await PDFDocument.create();
+  testDoc.addPage([595, 842]);
+  const pdfBytes = await testDoc.save();
+
+  const testRoomId = 'test_room_2line_' + Date.now();
+  const testRoomDir = path.join(UPLOADS_DIR, testRoomId);
+  fs.mkdirSync(testRoomDir, { recursive: true });
+  const sourcePath = path.join(testRoomDir, 'source.pdf');
+  fs.writeFileSync(sourcePath, pdfBytes);
+
+  const dummyPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+  const room = {
+    id: testRoomId,
+    file_path: sourcePath
+  };
+
+  const signatures = [
+    {
+      id: 'sig_2line_1',
+      signer_name: 'Ahmad Amran',
+      signer_title: 'Manager',
+      page: 1,
+      x_ratio: 0.35,
+      y_ratio: 0.65,
+      width_ratio: 0.25,
+      height_ratio: 0.08,
+      show_name: 1, // Enable 2-line centered name & role
+      signature_data: dummyPng
+    }
+  ];
+
+  const finalPath = await PdfService.stampAndFinalizePdf(room, signatures);
+  assert.ok(fs.existsSync(finalPath), 'Final PDF with 2-line centered name and role stamped');
+
+  const finalBytes = fs.readFileSync(finalPath);
+  const finalDoc = await PDFDocument.load(finalBytes);
+  assert.equal(finalDoc.getPageCount(), 1);
+
+  fs.rmSync(testRoomDir, { recursive: true, force: true });
+});
+

@@ -19,7 +19,8 @@ export const PdfService = {
     const sourceFilePath = room.file_path;
     const sourceBytes = fs.readFileSync(sourceFilePath);
     const pdfDoc = await PDFDocument.load(sourceBytes, { ignoreEncryption: true });
-    const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
     const totalPages = pdfDoc.getPageCount();
 
     for (const sig of signatures) {
@@ -79,16 +80,40 @@ export const PdfService = {
           height: drawHeight
         });
 
-        // Add signer name & audit stamp text underneath ONLY if explicitly enabled (default is false/clean)
+        // Add signer name & role/title text underneath ONLY if explicitly enabled (default is false/clean)
         if (Boolean(sig.show_name) && sig.signer_name && sig.signer_name.trim()) {
-          const auditText = `${sig.signer_name.trim()}${sig.signer_title ? ` (${sig.signer_title.trim()})` : ''}`;
-          page.drawText(auditText, {
-            x: Math.max(0, boxX),
-            y: Math.max(2, (boxTopPdf - boxHeight) - 10),
-            size: 8,
-            font: font,
-            color: rgb(0.2, 0.2, 0.2)
+          const centerX = drawX + (drawWidth / 2);
+          const nameText = sig.signer_name.trim();
+          const nameSize = 8.5;
+          const nameWidth = fontBold.widthOfTextAtSize(nameText, nameSize);
+          const nameX = Math.max(0, centerX - (nameWidth / 2));
+          const nameY = Math.max(2, (boxTopPdf - boxHeight) - 11);
+
+          // Line 1: Signer Name (Bold, deep slate #0f172a)
+          page.drawText(nameText, {
+            x: nameX,
+            y: nameY,
+            size: nameSize,
+            font: fontBold,
+            color: rgb(0.06, 0.09, 0.16)
           });
+
+          // Line 2: Signer Role / Title (Regular weight, muted slate #475569)
+          if (sig.signer_title && sig.signer_title.trim()) {
+            const titleText = sig.signer_title.trim();
+            const titleSize = 7.5;
+            const titleWidth = fontRegular.widthOfTextAtSize(titleText, titleSize);
+            const titleX = Math.max(0, centerX - (titleWidth / 2));
+            const titleY = Math.max(2, nameY - 9.5);
+
+            page.drawText(titleText, {
+              x: titleX,
+              y: titleY,
+              size: titleSize,
+              font: fontRegular,
+              color: rgb(0.28, 0.33, 0.41)
+            });
+          }
         }
       } catch (err) {
         console.error(`Failed to embed signature ${sig.id}:`, err.message);

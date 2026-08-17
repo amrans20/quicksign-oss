@@ -285,10 +285,22 @@
       chip.appendChild(img);
 
       if (sig.showName && sig.signerName && sig.signerName !== 'Signer') {
+        const labelContainer = document.createElement('div');
+        labelContainer.className = 'existing-signature-label';
+
         const nameLabel = document.createElement('span');
         nameLabel.className = 'existing-signature-name';
-        nameLabel.textContent = `✓ ${sig.signerName}`;
-        chip.appendChild(nameLabel);
+        nameLabel.textContent = sig.signerName;
+        labelContainer.appendChild(nameLabel);
+
+        if (sig.signerTitle && sig.signerTitle.trim()) {
+          const titleLabel = document.createElement('span');
+          titleLabel.className = 'existing-signature-title';
+          titleLabel.textContent = sig.signerTitle.trim();
+          labelContainer.appendChild(titleLabel);
+        }
+
+        chip.appendChild(labelContainer);
       }
 
       targetObj.overlay.appendChild(chip);
@@ -435,9 +447,21 @@
     });
 
     if (sigResult.showName && sigResult.name && sigResult.name.trim()) {
-      const label = document.createElement('span');
+      const label = document.createElement('div');
       label.className = 'chip-label';
-      label.textContent = sigResult.name.trim();
+
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'chip-label-name';
+      nameSpan.textContent = sigResult.name.trim();
+      label.appendChild(nameSpan);
+
+      if (sigResult.title && sigResult.title.trim()) {
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'chip-label-title';
+        titleSpan.textContent = sigResult.title.trim();
+        label.appendChild(titleSpan);
+      }
+
       chip.appendChild(label);
     }
 
