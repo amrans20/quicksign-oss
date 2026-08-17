@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - **Smart Pro Reassurance Modal:** Automatically hides upsell pitches for authenticated Pro users upon signature completion, providing a clean confirmation with quick navigation back to the host dashboard.
 - **Optional Designated Signature Page:** Room creation now defaults to full-document mode (starting at Page 1) if no specific target page is specified by the host.
 - **Centered 2-Line Name & Role under Signature:** When enabled, the signer's name (bold) and optional role/title (regular) are dynamically centered directly beneath the signature in both the live web viewer overlay and the finalized PDF.
+- **Crystal-Sharp 1:1 Pixel-Grid PDF Rendering:** Switched to native hardware `window.devicePixelRatio` subpixel vector rendering with `image-rendering: -webkit-optimize-contrast; crisp-edges;`, eliminating fractional downsampling blur on standard DPI displays.
+- **Dual 1-Tap Cancel Signature Placement:** Added both an action bar `[ ✕ Cancel ]` button and a floating on-chip `✕` delete handle to easily discard active placement without refreshing the page.
 
 ### Fixed
 - **Canvas Drawing Tab Switch Lifecycle Bug:** Fixed hidden canvas dimension collapse ($0\times 0$) and 2D transform corruption when switching to the Draw tab from the Saved signature tab.

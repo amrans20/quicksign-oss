@@ -1,27 +1,22 @@
-# Implementation Plan: Centered 2-Line Name & Role Under Signature
+# Implementation Plan: Crystal-Sharp PDF Rendering & Cancel Placement Flow
 
 ## Overview
-Ensure that when a signer enables "Print Name & Role text under signature", their name and role appear centered directly below the signature graphic in both the generated PDF and the live web signing viewer.
+Eliminate fractional downsampling blur in the PDF viewer with exact 1:1 physical pixel grid rendering, and introduce a 1-tap cancel mechanism before signature submission.
 
 ## Task List
 
-### Phase 1: PDF Vector Engine (pdfService.js)
-- [ ] **Task 1: Exact Mathematical Text Centering & 2-Line Layout in PDF**
-  - Acceptance: Name is centered on Line 1 (Helvetica-Bold, 8.5pt); Role is centered on Line 2 (Helvetica, 7.5pt, if present). Clean when unchecked.
-  - Files: `src/pdfService.js`
-
-### Checkpoint: PDF Stamping Math
-- [ ] Run `node --test tests/pdfService.test.js`
-
-### Phase 2: Live Signing Viewer Overlay (viewer.js & viewer.css)
-- [ ] **Task 2: Web Viewer Live Overlay Mirroring & CSS Centering**
-  - Acceptance: `.existing-signature-label` renders centered 2-line text below locked signatures; `.active-placement-chip` renders centered 2-line placement badge.
+### Phase 1: High-Fidelity PDF.js 1:1 Rendering (viewer.js & viewer.css)
+- [ ] **Task 1: Exact Native Pixel-Grid PDF Rendering**
+  - Acceptance: Use native `outputScale = window.devicePixelRatio || 1` with PDF.js transform matrix; apply contrast-optimized CSS rules to `.pdf-canvas`.
   - Files: `src/public/js/viewer.js`, `src/public/css/viewer.css`
 
-### Phase 3: Modal UI & Automated Testing
-- [ ] **Task 3: Signature Modal Label Polish & Automated Test Suite**
-  - Acceptance: Modal label updated to "Print Name & Role text under signature"; automated tests pass 100%.
-  - Files: `src/public/sign.html`, `tests/pdfService.test.js`
+### Checkpoint 1: PDF Viewer Sharpness
+- [ ] Run automated tests and verify rendering logic.
 
-### Checkpoint: Release Verification
-- [ ] All test suites pass (100%)
+### Phase 2: Cancel Placement Flow (sign.html, viewer.css, viewer.js)
+- [ ] **Task 2: Action Bar & On-Chip Cancel Implementation**
+  - Acceptance: `#btnCancelPlacement` and `.chip-cancel-btn` allow canceling placement and immediately restore `"✍️ Add My Signature"`.
+  - Files: `src/public/sign.html`, `src/public/css/viewer.css`, `src/public/js/viewer.js`
+
+### Checkpoint 2: Release Verification
+- [ ] Run full test suite (`npm test`).

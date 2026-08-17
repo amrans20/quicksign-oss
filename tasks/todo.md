@@ -1,27 +1,19 @@
-# Centered 2-Line Name & Role Task Checklist
+# PDF Sharpness & Cancel Placement Task Checklist
 
-## Phase 1: PDF Vector Engine (pdfService.js)
-- [x] **Task 1: Exact Mathematical Text Centering & 2-Line Layout in PDF**
-  - Acceptance: Name is centered on Line 1 (Helvetica-Bold, 8.5pt); Role is centered on Line 2 (Helvetica, 7.5pt, if present).
-  - Verify: Run `node --test tests/pdfService.test.js`
-  - Files: `src/pdfService.js`
-
-## Checkpoint 1: PDF Engine Verification
-
-## Phase 2: Live Signing Viewer Overlay (viewer.js & viewer.css)
-- [x] **Task 2: Web Viewer Live Overlay Mirroring & CSS Centering**
-  - Acceptance: `.existing-signature-label` renders centered 2-line text below locked signatures; `.active-placement-chip` renders centered 2-line placement badge.
-  - Verify: Test live overlay in browser viewer.
+## Phase 1: High-Fidelity PDF.js 1:1 Rendering (viewer.js & viewer.css)
+- [x] **Task 1: Exact Native Pixel-Grid PDF Rendering**
+  - Acceptance: Use native `outputScale = window.devicePixelRatio || 1` with PDF.js transform matrix; apply contrast-optimized CSS rules to `.pdf-canvas`.
+  - Verify: Test sharpness at 100%, 125%, 150%, 200% zoom levels.
   - Files: `src/public/js/viewer.js`, `src/public/css/viewer.css`
 
-## Checkpoint 2: Web Viewer Verification
+## Checkpoint 1: PDF Viewer Sharpness
 
-## Phase 3: Modal UI & Automated Testing
-- [x] **Task 3: Signature Modal Label Polish & Automated Test Suite**
-  - Acceptance: Modal label updated to "Print Name & Role text under signature"; automated tests pass 100%.
-  - Verify: Run `npm test`
-  - Files: `src/public/sign.html`, `tests/pdfService.test.js`
+## Phase 2: Cancel Placement Flow (sign.html, viewer.css, viewer.js)
+- [x] **Task 2: Action Bar & On-Chip Cancel Implementation**
+  - Acceptance: `#btnCancelPlacement` and `.chip-cancel-btn` allow canceling placement and immediately restore `"✍️ Add My Signature"`.
+  - Verify: Test cancellation from both action bar and on-chip handle.
+  - Files: `src/public/sign.html`, `src/public/css/viewer.css`, `src/public/js/viewer.js`
 
-## Checkpoint 3: Complete Verification
+## Checkpoint 2: Release Verification
 - [x] All tasks completed
 - [x] Test suites passing (100% - 12/12 tests)

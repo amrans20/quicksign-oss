@@ -7,6 +7,7 @@
   const btnOpenSignModal = document.getElementById('btnOpenSignModal');
   const placementGuideText = document.getElementById('placementGuideText');
   const btnConfirmPlacement = document.getElementById('btnConfirmPlacement');
+  const btnCancelPlacement = document.getElementById('btnCancelPlacement');
   const btnSignerAuth = document.getElementById('btnSignerAuth');
   const completionModal = document.getElementById('completionModal');
   const btnCloseCompletionModal = document.getElementById('btnCloseCompletionModal');
@@ -25,6 +26,7 @@
   let sigPad = null;
   let currentPlacement = null;
   let currentUser = null;
+  let hasSignedOnce = false;
 
   function showToast(message, duration = 3000) {
     if (!toast) return;
@@ -132,8 +134,7 @@
 
   let baseScale = 1.0;
   let currentZoom = 1.0;
-  const dpr = Math.max(window.devicePixelRatio || 1, 2);
-  const minRenderScale = 2.5; // Guaranteed minimum resolution floor for crystal-sharp text
+  const dpr = Math.max(window.devicePixelRatio || 1, 1);
 
   function calculateBaseScale(firstPageWidth = 595) {
     const availableWidth = Math.max(320, window.innerWidth - 32);
@@ -146,32 +147,41 @@
       btnZoomReset.textContent = `${Math.round(currentZoom * 100)}%`;
     }
 
+    const outputScale = window.devicePixelRatio || 1;
+
     for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
       const pageObj = pageWrappers[pageNum];
       if (!pageObj || !pageObj.page) continue;
 
       const page = pageObj.page;
       const cssScale = baseScale * currentZoom;
-      const renderScale = Math.max(cssScale * dpr, minRenderScale * Math.min(1.0, currentZoom));
-
       const cssViewport = page.getViewport({ scale: cssScale });
-      const renderViewport = page.getViewport({ scale: renderScale });
 
       pageObj.wrapper.style.width = `${Math.floor(cssViewport.width)}px`;
       pageObj.wrapper.style.height = `${Math.floor(cssViewport.height)}px`;
 
       const canvas = pageObj.canvas;
-      canvas.width = Math.floor(renderViewport.width);
-      canvas.height = Math.floor(renderViewport.height);
+      canvas.width = Math.floor(cssViewport.width * outputScale);
+      canvas.height = Math.floor(cssViewport.height * outputScale);
       canvas.style.width = `${Math.floor(cssViewport.width)}px`;
       canvas.style.height = `${Math.floor(cssViewport.height)}px`;
 
-      const context = canvas.getContext('2d');
+      const context = canvas.getContext('2d', { alpha: false });
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+
       if (pageObj.renderTask) {
         try { pageObj.renderTask.cancel(); } catch (e) {}
       }
+
+      const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null;
+
       pageObj.viewport = cssViewport;
-      pageObj.renderTask = page.render({ canvasContext: context, viewport: renderViewport });
+      pageObj.renderTask = page.render({ 
+        canvasContext: context, 
+        viewport: cssViewport,
+        transform: transform
+      });
       try {
         await pageObj.renderTask.promise;
       } catch (e) {
@@ -210,14 +220,12 @@
     const firstPage = await pdfDoc.getPage(1);
     const unscaledVp = firstPage.getViewport({ scale: 1.0 });
     calculateBaseScale(unscaledVp.width);
+    const outputScale = window.devicePixelRatio || 1;
 
     for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
       const page = await pdfDoc.getPage(pageNum);
       const cssScale = baseScale * currentZoom;
-      const renderScale = Math.max(cssScale * dpr, minRenderScale * Math.min(1.0, currentZoom));
-
       const cssViewport = page.getViewport({ scale: cssScale });
-      const renderViewport = page.getViewport({ scale: renderScale });
 
       const pageWrapper = document.createElement('div');
       pageWrapper.className = `pdf-page-wrapper page-${pageNum}`;
@@ -230,12 +238,14 @@
 
       const canvas = document.createElement('canvas');
       canvas.className = 'pdf-canvas';
-      canvas.width = Math.floor(renderViewport.width);
-      canvas.height = Math.floor(renderViewport.height);
+      canvas.width = Math.floor(cssViewport.width * outputScale);
+      canvas.height = Math.floor(cssViewport.height * outputScale);
       canvas.style.width = `${Math.floor(cssViewport.width)}px`;
       canvas.style.height = `${Math.floor(cssViewport.height)}px`;
 
-      const context = canvas.getContext('2d');
+      const context = canvas.getContext('2d', { alpha: false });
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
 
       const overlayLayer = document.createElement('div');
       overlayLayer.className = 'pdf-overlay-layer';
@@ -250,7 +260,12 @@
       pageWrapper.appendChild(badge);
       pdfContainer.appendChild(pageWrapper);
 
-      const renderTask = page.render({ canvasContext: context, viewport: renderViewport });
+      const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null;
+      const renderTask = page.render({ 
+        canvasContext: context, 
+        viewport: cssViewport,
+        transform: transform
+      });
       pageWrappers[pageNum] = { wrapper: pageWrapper, overlay: overlayLayer, canvas, page, viewport: cssViewport, renderTask };
 
       overlayLayer.addEventListener('click', (e) => handleOverlayClick(e, pageNum));
@@ -389,19 +404,34 @@
     return bestPage;
   }
 
-  function resetActionBarToDefault(buttonText = '✍️ Add My Signature') {
+  function resetActionBarToDefault(buttonText = null) {
+    const text = buttonText || (hasSignedOnce ? '✍️ Add Another Signature' : '✍️ Add My Signature');
     if (btnOpenSignModal) {
       btnOpenSignModal.style.display = 'inline-flex';
-      btnOpenSignModal.innerHTML = `<span>${buttonText}</span>`;
+      btnOpenSignModal.innerHTML = `<span>${text}</span>`;
       btnOpenSignModal.disabled = false;
     }
     if (placementGuideText) placementGuideText.style.display = 'none';
     if (scaleControls) scaleControls.style.display = 'none';
+    if (btnCancelPlacement) btnCancelPlacement.style.display = 'none';
     if (btnConfirmPlacement) {
       btnConfirmPlacement.style.display = 'none';
       btnConfirmPlacement.disabled = false;
       btnConfirmPlacement.textContent = '✓ Submit & Lock Signature';
     }
+  }
+
+  function cancelPlacement() {
+    if (currentPlacement && currentPlacement.element) {
+      currentPlacement.element.remove();
+    }
+    currentPlacement = null;
+    resetActionBarToDefault();
+    showToast('Signature placement cancelled');
+  }
+
+  if (btnCancelPlacement) {
+    btnCancelPlacement.addEventListener('click', cancelPlacement);
   }
 
   function startPlacement(sigResult) {
@@ -445,6 +475,19 @@
       handle.dataset.corner = pos;
       chip.appendChild(handle);
     });
+
+    // 1-Tap Floating Delete / Cancel Button on Active Chip
+    const chipCancelBtn = document.createElement('button');
+    chipCancelBtn.type = 'button';
+    chipCancelBtn.className = 'chip-cancel-btn';
+    chipCancelBtn.innerHTML = '&times;';
+    chipCancelBtn.title = 'Cancel Placement';
+    chipCancelBtn.setAttribute('aria-label', 'Cancel placement');
+    chipCancelBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      cancelPlacement();
+    });
+    chip.appendChild(chipCancelBtn);
 
     if (sigResult.showName && sigResult.name && sigResult.name.trim()) {
       const label = document.createElement('div');
@@ -491,6 +534,7 @@
     placementGuideText.style.display = 'block';
     if (scaleControls) scaleControls.style.display = 'inline-flex';
     updateScaleLabel();
+    if (btnCancelPlacement) btnCancelPlacement.style.display = 'inline-flex';
     btnConfirmPlacement.style.display = 'inline-flex';
     showToast('Signature placed! Drag to position or pinch/pull corners to resize.');
   }
@@ -737,6 +781,7 @@
       }
       currentPlacement = null;
 
+      hasSignedOnce = true;
       await pollPeerSignatures();
 
       // Reset action bar with "Add Another Signature" for continuous multi-page signing

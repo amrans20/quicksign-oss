@@ -159,6 +159,8 @@
   display: block;
   width: 100%;
   height: 100%;
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
 }
 
 .pdf-overlay-layer {
@@ -343,6 +345,34 @@
   cursor: nwse-resize;
 }
 
+/* 1-Tap Floating Delete / Cancel Button on Active Chip */
+.chip-cancel-btn {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 22px;
+  height: 22px;
+  background: #ef4444;
+  color: white;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  z-index: 45;
+  touch-action: auto;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.chip-cancel-btn:hover {
+  background: #dc2626;
+  transform: scale(1.18);
+}
+
 @keyframes bounceIn {
   0% { transform: scale(0.85); opacity: 0; }
   100% { transform: scale(1); opacity: 1; }
@@ -365,6 +395,18 @@
   box-shadow: var(--shadow-xl);
   z-index: 60;
   max-width: calc(100vw - 2rem);
+}
+
+.signer-action-bar .btn-secondary {
+  background: rgba(255, 255, 255, 0.12);
+  color: #f1f5f9;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.signer-action-bar .btn-secondary:hover {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: rgba(239, 68, 68, 0.6);
+  color: #fca5a5;
 }
 
 .placement-guide-text {
