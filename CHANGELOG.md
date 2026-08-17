@@ -3,6 +3,13 @@
 All notable changes to **QuickSign** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.5] - 2026-08-17
+
+### Added
+- **High-DPI Anti-Aliased Image Smoothing:** Enforced Canvas 2D bicubic image resampling (`context.imageSmoothingEnabled = true`, `context.imageSmoothingQuality = 'high'`) across all PDF.js document render passes and zoom operations.
+- **Hardware-Accelerated Canvas Compositing:** Added GPU layer promotion (`transform: translateZ(0)`, `backface-visibility: hidden`) and CSS image-rendering tokens (`image-rendering: high-quality; -webkit-optimize-contrast;`) to `.pdf-canvas`, eliminating square pixel aliasing on embedded PowerPoint screenshots and pasted slide images.
+- **Micro Semi-Transparent Page Badge Tracker:** Redesigned the `.page-badge` overlay with a ~50% smaller footprint (`font-size: 0.62rem`, `padding: 2px 5px`, `top: 6px; left: 6px`) and 50% opacity (`rgba(15, 23, 42, 0.45)`, `opacity: 0.55`) with smooth hover focus (`opacity: 0.9`). Underlying document headers, titles, and logos are now 100% visible and unobstructed on mobile viewports.
+
 ---
 
 ## [1.0.4] - 2026-08-17

@@ -1,8 +1,8 @@
-# 📋 QuickSignPDF — Complete Project Knowledge & Architecture Guide (`v1.0.4`)
+# 📋 QuickSignPDF — Complete Project Knowledge & Architecture Guide (`v1.0.5`)
 
 > **Primary Audience:** AI Agents & Developers working on this codebase in future sessions.  
 > **Repository Name:** `QuickSignPDF` (`onlinesignature`)  
-> **Current Version:** `v1.0.4` (Git Tags: [`v1.0.3`](https://github.com/amrans20/quicksign/releases/tag/v1.0.3), `v1.0.4`, Branches: `main`, `v1.0.3`)  
+> **Current Version:** `v1.0.5` (Git Tags: [`v1.0.3`](https://github.com/amrans20/quicksign/releases/tag/v1.0.3), `v1.0.4`, `v1.0.5`, Branch: `main`)  
 > **Local Workspace:** `d:\Downloads\chrome\sidehustle\onlinesignature`  
 > **Target Ubuntu Server:** `/opt/quicksign`  
 > **Daemon Supervisor:** `scripts/quicksign_web_wrapper.sh`  

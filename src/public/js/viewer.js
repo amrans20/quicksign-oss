@@ -169,11 +169,15 @@
       canvas.style.height = `${Math.floor(cssViewport.height)}px`;
 
       const context = canvas.getContext('2d');
+      if (context) {
+        context.imageSmoothingEnabled = true;
+        context.imageSmoothingQuality = 'high';
+      }
       if (pageObj.renderTask) {
         try { pageObj.renderTask.cancel(); } catch (e) {}
       }
       pageObj.viewport = cssViewport;
-      pageObj.renderTask = page.render({ canvasContext: context, viewport: renderViewport });
+      pageObj.renderTask = page.render({ canvasContext: context, viewport: renderViewport, intent: 'display' });
       try {
         await pageObj.renderTask.promise;
       } catch (e) {
@@ -238,6 +242,10 @@
       canvas.style.height = `${Math.floor(cssViewport.height)}px`;
 
       const context = canvas.getContext('2d');
+      if (context) {
+        context.imageSmoothingEnabled = true;
+        context.imageSmoothingQuality = 'high';
+      }
 
       const overlayLayer = document.createElement('div');
       overlayLayer.className = 'pdf-overlay-layer';
@@ -245,14 +253,15 @@
 
       const badge = document.createElement('div');
       badge.className = 'page-badge';
-      badge.textContent = `Page ${pageNum} of ${pdfDoc.numPages}${pageNum === roomData.targetPage ? ' (Signature Block)' : ''}`;
+      badge.textContent = `${pageNum} / ${pdfDoc.numPages}${pageNum === roomData.targetPage ? ' • 🎯' : ''}`;
+      badge.title = `Page ${pageNum} of ${pdfDoc.numPages}${pageNum === roomData.targetPage ? ' (Designated Signature Page)' : ''}`;
 
       pageWrapper.appendChild(canvas);
       pageWrapper.appendChild(overlayLayer);
       pageWrapper.appendChild(badge);
       pdfContainer.appendChild(pageWrapper);
 
-      const renderTask = page.render({ canvasContext: context, viewport: renderViewport });
+      const renderTask = page.render({ canvasContext: context, viewport: renderViewport, intent: 'display' });
       pageWrappers[pageNum] = { wrapper: pageWrapper, overlay: overlayLayer, canvas, page, viewport: cssViewport, renderTask };
 
       overlayLayer.addEventListener('click', (e) => handleOverlayClick(e, pageNum));
