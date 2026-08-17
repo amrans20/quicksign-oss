@@ -423,7 +423,7 @@ app.post('/api/license/redeem', (req, res) => {
     return res.status(401).json({ error: 'Please log in or register to redeem a license key.' });
   }
 
-  const { keyCode } = req.body;
+  const keyCode = (req.body.keyCode || req.body.key || '').trim();
   if (!keyCode) {
     return res.status(400).json({ error: 'License key code is required.' });
   }

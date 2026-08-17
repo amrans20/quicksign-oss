@@ -361,7 +361,7 @@ if (btnRedeemKey) {
       const res = await fetch('/api/license/redeem', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key })
+        body: JSON.stringify({ keyCode: key })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Invalid license key');
@@ -419,7 +419,7 @@ if (btnAccountRedeemKey) {
       const res = await fetch('/api/license/redeem', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key })
+        body: JSON.stringify({ keyCode: key })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Invalid license key');

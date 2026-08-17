@@ -722,6 +722,10 @@ body {
     padding: 0.3rem 0.5rem;
     font-size: 0.75rem;
   }
+  .pricing-nav-btn {
+    padding: 0.25rem 0.55rem;
+    font-size: 0.75rem;
+  }
   #navGuest {
     gap: 0.3rem;
   }
@@ -771,7 +775,11 @@ body {
     font-size: 0.8rem;
   }
   .support-badge {
-    padding: 0.25rem 0.4rem;
+    padding: 0.2rem 0.38rem;
+    font-size: 0.68rem;
+  }
+  .pricing-nav-btn {
+    padding: 0.2rem 0.45rem;
     font-size: 0.7rem;
   }
   #navGuest .btn {
