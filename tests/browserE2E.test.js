@@ -157,13 +157,13 @@ test('Browser Test 2: Host Uploads 15-Page PDF & Sets Target Page 12', async () 
   assert.ok(viewerCss.includes('.viewer-zoom-hud'), 'viewer.css includes zoom HUD styling');
   assert.ok(viewerCss.includes('overflow-x: auto'), 'viewer.css includes horizontal pan support');
 
-  // Verify Viewer JS includes High-DPI native 1:1 pixel rasterization
+  // Verify Viewer JS includes High-DPI double-buffered rasterization logic and resolution floor
   const viewerJsRes = await fetch(`${baseUrl}/js/viewer.js`);
   assert.equal(viewerJsRes.status, 200);
   const viewerJs = await viewerJsRes.text();
   assert.ok(viewerJs.includes('devicePixelRatio'), 'viewer.js includes devicePixelRatio detection');
-  assert.ok(viewerJs.includes('outputScale'), 'viewer.js includes native outputScale calculation');
-  assert.ok(viewerJs.includes('transform'), 'viewer.js includes crisp vector transform mapping');
+  assert.ok(viewerJs.includes('renderViewport'), 'viewer.js includes decoupled renderViewport for crisp rasterization');
+  assert.ok(viewerJs.includes('minRenderScale'), 'viewer.js includes minimum resolution floor');
 
   // Verify Raw PDF Stream Endpoint for PDF.js
   const pdfStreamRes = await fetch(`${baseUrl}/api/rooms/${roomData.roomId}/pdf`);
