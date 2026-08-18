@@ -27,6 +27,32 @@
   let currentPlacement = null;
   let currentUser = null;
   let hasSignedOnce = false;
+  let pollIntervalId = null;
+  let isRoomFinalized = false;
+
+  function startPolling(intervalMs = 5000) {
+    stopPolling();
+    if (isRoomFinalized) return;
+    pollIntervalId = setInterval(pollPeerSignatures, intervalMs);
+  }
+
+  function stopPolling() {
+    if (pollIntervalId) {
+      clearInterval(pollIntervalId);
+      pollIntervalId = null;
+    }
+  }
+
+  // Page Visibility API: Throttle polling in inactive tabs to preserve worker quota
+  document.addEventListener('visibilitychange', () => {
+    if (isRoomFinalized) return;
+    if (document.hidden) {
+      startPolling(25000); // 25s idle throttle
+    } else {
+      pollPeerSignatures(); // instant refresh on active focus
+      startPolling(5000);   // resume 5s active polling
+    }
+  });
 
   function showToast(message, duration = 3000) {
     if (!toast) return;
@@ -118,7 +144,12 @@
       await renderDocumentPages();
 
       renderExistingSignatures(roomData.signatures || []);
-      setInterval(pollPeerSignatures, 5000);
+      if (roomData.isFinalized || roomData.is_finalized) {
+        isRoomFinalized = true;
+        stopPolling();
+      } else {
+        startPolling(5000);
+      }
 
       if (hasTarget) {
         setTimeout(() => {
@@ -335,6 +366,10 @@
       if (res.ok) {
         const data = await res.json();
         renderExistingSignatures(data.signatures || []);
+        if (data.isFinalized || data.is_finalized) {
+          isRoomFinalized = true;
+          stopPolling();
+        }
       }
     } catch (e) {}
   }

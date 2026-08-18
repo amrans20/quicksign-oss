@@ -62,6 +62,31 @@ let isFinalized = false;
 let currentUser = null;
 let currentCurrency = 'usd';
 let selectedPricingTier = 'annual';
+let pollIntervalId = null;
+
+function startPolling(intervalMs = 4000) {
+  stopPolling();
+  if (isFinalized) return;
+  pollIntervalId = setInterval(fetchRoomState, intervalMs);
+}
+
+function stopPolling() {
+  if (pollIntervalId) {
+    clearInterval(pollIntervalId);
+    pollIntervalId = null;
+  }
+}
+
+// Page Visibility API: Throttle polling when host tab is in background
+document.addEventListener('visibilitychange', () => {
+  if (isFinalized) return;
+  if (document.hidden) {
+    startPolling(25000); // 25s throttle
+  } else {
+    fetchRoomState();    // instant refresh on focus
+    startPolling(4000);  // resume 4s active polling
+  }
+});
 
 function showToast(message, duration = 3000) {
   if (!toast) return;
@@ -159,13 +184,14 @@ async function fetchRoomState() {
     shareUrlInput.value = publicShareUrl;
     btnPreviewDocument.href = publicShareUrl;
 
-    isFinalized = data.isFinalized;
+    isFinalized = Boolean(data.isFinalized || data.is_finalized);
     if (isFinalized) {
       roomStatusBadge.innerHTML = `<span style="width: 8px; height: 8px; border-radius: 50%; background: #2563eb; display: inline-block;"></span><span>Document Sealed</span>`;
       btnFinalize.innerHTML = `<span>📥 Download Final Sealed PDF</span>`;
       btnFinalize.onclick = () => {
         window.location.href = `/api/rooms/${roomId}/download`;
       };
+      stopPolling();
     }
 
     renderRoster(data.signatures || []);
@@ -477,4 +503,4 @@ function escapeHtml(str) {
 // Initial calls & live poll
 checkAuth();
 fetchRoomState();
-setInterval(fetchRoomState, 4000);
+startPolling(4000);

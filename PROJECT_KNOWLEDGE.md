@@ -1,8 +1,8 @@
-# 📋 QuickSignPDF — Complete Project Knowledge & Architecture Guide (`v1.0.8`)
+# 📋 QuickSignPDF — Complete Project Knowledge & Architecture Guide (`v1.0.9`)
 
 > **Primary Audience:** AI Agents & Developers working on this codebase in future sessions.  
 > **Repository Name:** `QuickSignPDF` (`onlinesignature`)  
-> **Current Version:** `v1.0.8` (Git Tags: `v1.0.6`, `v1.0.7`, `v1.0.8`, Branch: `main`)  
+> **Current Version:** `v1.0.9` (Git Tags: `v1.0.6`, `v1.0.7`, `v1.0.8`, `v1.0.9`, Branch: `main`)  
 > **Local Workspace:** `d:\Downloads\chrome\sidehustle\onlinesignature`  
 > **Target Ubuntu Server:** `/opt/quicksign`  
 > **Daemon Supervisor:** `scripts/quicksign_web_wrapper.sh`  
@@ -20,8 +20,10 @@
   2. A **single public share link** is generated.
   3. Multiple signers can sign the document **in parallel at the exact same time** from mobile or desktop browsers with zero mandatory logins.
   4. Signers can use **3-slot signature presets** (`Slot 1`, `Slot 2`, `Slot 3`) to sign multiple pages continuously without page reloads.
-  5. Once all signatures are in place, the host finalizes the document with one click, permanently baking all signatures into the vector PDF with pixel-perfect WYSIWYG placement.
-  6. 100% free permanent HTTPS domain via **Cloudflare Worker Reverse Proxy** (`https://quicksign.example.workers.dev`) backed by ephemeral Cloudflare Quick Tunnels.
+  5. Direct Self-Signing Studio (`/self-sign`) for 1-click in-memory signature stamping with 0 bytes retained on disk.
+  6. Floating WhatsApp FAB (`https://example.com`) on marketing/management pages for instant customer support.
+  7. High Concurrency Engine: Express Gzip compression, Cloudflare Edge Caching headers (`Cache-Control: public, max-age=86400`), and Page Visibility adaptive polling.
+  8. 100% free permanent HTTPS domain via **Cloudflare Worker Reverse Proxy** (`https://quicksign.example.workers.dev`) backed by ephemeral Cloudflare Quick Tunnels.
 
 ---
 
@@ -29,7 +31,7 @@
 
 | Layer | Technology | Key Details |
 | :--- | :--- | :--- |
-| **Backend Runtime** | Node.js (ESM Modules, Node v18+) | `src/server.js` handling REST APIs, static assets, dynamic URL resolution. |
+| **Backend Runtime** | Node.js (ESM Modules, Node v18+) | `src/server.js` handling REST APIs, static assets, dynamic URL resolution, Gzip compression (`compression`), and edge caching headers. |
 | **Database** | SQLite via `better-sqlite3` | `src/database.js` configured in WAL mode (`PRAGMA journal_mode = WAL;`) for high-concurrency parallel writes with automatic schema migration. |
 | **PDF Manipulation** | `pdf-lib` (v1.17.1) | Headless vector parsing, page counting, coordinate inversion, and PNG stamping. Zero OS-level binary dependencies (no ImageMagick, no Ghostscript). |
 | **Client PDF Engine** | PDF.js (v3.11.174 via CDN) | Multi-page continuous canvas rendering with coordinate overlay layers. |

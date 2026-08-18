@@ -1,6 +1,6 @@
 {
   "name": "quicksign",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "Multi-Party Parallel PDF Signer with Cloudflare Quick Tunnel support",
   "main": "src/server.js",
   "type": "module",
@@ -12,6 +12,7 @@
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^11.8.1",
+    "compression": "^1.8.1",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "express": "^4.21.2",

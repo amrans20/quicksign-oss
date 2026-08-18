@@ -376,3 +376,59 @@ test('Browser Test 4: Pricing Modal & Expired Room HTTP 410 Handling', async () 
   RoomModel.delete(expiredRoomId);
 });
 
+test('Browser Test 5: WhatsApp FAB Presence on Home/Manage & Distraction-Free Signing Isolation', async () => {
+  // 1. Check Landing Page contains WhatsApp FAB with accurate link
+  const homeRes = await fetch(`${baseUrl}/`);
+  assert.equal(homeRes.status, 200);
+  const homeHtml = await homeRes.text();
+  assert.ok(homeHtml.includes('id="qsWhatsappFab"'), 'Home page must have WhatsApp FAB');
+  assert.ok(homeHtml.includes('https://example.com?text='), 'Home WhatsApp FAB must link to 0000000000');
+  assert.ok(homeHtml.includes('Hi%20QuickSign%2C%20I%20have%20a%20question%20about%20the%20platform'), 'WhatsApp link has pre-filled message');
+  assert.ok(homeHtml.includes('qs-whatsapp-tooltip'), 'Home FAB includes tooltip');
+
+  // 2. Check Manage Page contains WhatsApp FAB
+  const manageRes = await fetch(`${baseUrl}/manage.html`);
+  assert.equal(manageRes.status, 200);
+  const manageHtml = await manageRes.text();
+  assert.ok(manageHtml.includes('id="qsWhatsappFab"'), 'Manage page must have WhatsApp FAB');
+  assert.ok(manageHtml.includes('https://example.com'), 'Manage WhatsApp FAB links to 0000000000');
+
+  // 3. Strict Scope Check: Sign and Self-Sign pages must NOT contain the WhatsApp FAB
+  const signRes = await fetch(`${baseUrl}/sign.html`);
+  assert.equal(signRes.status, 200);
+  const signHtml = await signRes.text();
+  assert.ok(!signHtml.includes('qsWhatsappFab'), 'Sign viewer must NOT have WhatsApp FAB');
+  assert.ok(!signHtml.includes('qs-whatsapp-fab'), 'Sign viewer must be 100% distraction-free');
+
+  const selfSignRes = await fetch(`${baseUrl}/self-sign.html`);
+  assert.equal(selfSignRes.status, 200);
+  const selfSignHtml = await selfSignRes.text();
+  assert.ok(!selfSignHtml.includes('qsWhatsappFab'), 'Self-Sign viewer must NOT have WhatsApp FAB');
+  assert.ok(!selfSignHtml.includes('qs-whatsapp-fab'), 'Self-Sign studio must be 100% distraction-free');
+});
+
+test('Browser Test 6: High Concurrency Engine - Gzip Compression & Edge Caching Headers', async () => {
+  // 1. Test Static JS/CSS Asset Cache-Control header
+  const cssRes = await fetch(`${baseUrl}/css/style.css`);
+  assert.equal(cssRes.status, 200);
+  const cssCacheControl = cssRes.headers.get('cache-control') || '';
+  assert.ok(cssCacheControl.includes('public'), 'Static asset Cache-Control must be public');
+  assert.ok(cssCacheControl.includes('max-age=86400'), 'Static asset max-age must be 86400 (1 day)');
+
+  // 2. Test Dynamic API Route No-Cache header
+  const apiMeRes = await fetch(`${baseUrl}/api/auth/me`);
+  assert.equal(apiMeRes.status, 200);
+  const apiCacheControl = apiMeRes.headers.get('cache-control') || '';
+  assert.ok(apiCacheControl.includes('no-cache'), 'API Cache-Control must include no-cache');
+  assert.ok(apiCacheControl.includes('no-store'), 'API Cache-Control must include no-store');
+
+  // 3. Test Gzip Response Compression on large static asset
+  const gzipRes = await fetch(`${baseUrl}/css/style.css`, {
+    headers: { 'Accept-Encoding': 'gzip' }
+  });
+  assert.equal(gzipRes.status, 200);
+  const contentEncoding = gzipRes.headers.get('content-encoding') || '';
+  assert.equal(contentEncoding, 'gzip', 'Server must return gzip compressed stream when requested');
+});
+
+

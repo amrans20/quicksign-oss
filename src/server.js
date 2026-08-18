@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import multer from 'multer';
@@ -130,6 +131,7 @@ export function resetFailedLogin(ip) {
   ipLoginAttempts.delete(ip);
 }
 
+app.use(compression());
 app.use(cors({ origin: true, credentials: true }));
 app.use(cookieParser());
 app.use(express.json({ limit: '15mb' }));
@@ -150,8 +152,32 @@ app.use((req, res, next) => {
   next();
 });
 
-// Static frontend assets
-app.use(express.static(PUBLIC_DIR));
+// Dynamic API endpoints: Ensure no stale caching across signers/hosts
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  next();
+});
+
+// Static frontend assets with Cloudflare Edge Caching headers
+app.use(express.static(PUBLIC_DIR, {
+  maxAge: '1d',
+  setHeaders: (res, filePath) => {
+    // Immutable/heavy JS, CSS, fonts, and images cached for 1 day
+    if (
+      filePath.endsWith('.js') || 
+      filePath.endsWith('.css') || 
+      filePath.endsWith('.png') || 
+      filePath.endsWith('.svg') || 
+      filePath.endsWith('.ico') ||
+      filePath.endsWith('.woff2')
+    ) {
+      res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=3600');
+    } else if (filePath.endsWith('.html')) {
+      // HTML entrypoints revalidate to ensure immediate UI updates
+      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+    }
+  }
+}));
 
 // Configure multer storage for uploaded PDFs
 const storage = multer.diskStorage({
