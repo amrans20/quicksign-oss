@@ -43,6 +43,11 @@
   padding: 0;
 }
 
+html, body {
+  overflow-x: hidden;
+  max-width: 100vw;
+}
+
 body {
   font-family: var(--font-sans);
   background-color: var(--bg-main);
@@ -52,6 +57,13 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+}
+
+.desktop-text-inline {
+  display: inline;
+}
+.mobile-text-inline {
+  display: none;
 }
 
 /* Header & Navigation */
@@ -2645,12 +2657,67 @@ body {
   }
 }
 
+@media (max-width: 768px) {
+  /* Remove John Doe Neumorphic tablet preview on mobile to bring dropzone above the fold */
+  .hero-right {
+    display: none !important;
+  }
+  .hero-section {
+    padding-top: 0.5rem;
+    padding-bottom: 0.85rem;
+    gap: 0.75rem;
+  }
+}
+
 @media (max-width: 640px) {
   .hero-headline {
     font-size: 1.65rem;
   }
+  /* Parallel 2-column feature highlights on mobile (Image-3 Replica) */
   .mini-features-row {
-    grid-template-columns: 1fr;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 0.5rem !important;
+    width: 100% !important;
+    max-width: 500px !important;
+  }
+  .mini-feature-card {
+    padding: 0.45rem 0.55rem !important;
+    border-radius: 10px !important;
+    min-width: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.45rem !important;
+    background: rgba(255, 255, 255, 0.75) !important;
+    border: 1px solid #e2e8f0 !important;
+  }
+  .mini-icon-circle {
+    width: 26px !important;
+    height: 26px !important;
+    flex-shrink: 0 !important;
+  }
+  .mini-icon-circle svg {
+    width: 13px !important;
+    height: 13px !important;
+  }
+  .mini-text {
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+  .mini-text strong {
+    font-size: 0.76rem !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    display: block !important;
+  }
+  .mini-text span {
+    font-size: 0.65rem !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    display: block !important;
+    margin-top: 0 !important;
   }
   .rooms-dashboard-card {
     padding: 1.15rem;
@@ -2911,43 +2978,98 @@ body {
   flex-wrap: wrap;
 }
 
-/* Mobile Header Overcrowding Fix (Image-4) */
+/* Mobile Header Overcrowding Fix & Option A Implementation (Image-1 & Image-4) */
 @media (max-width: 480px) {
+  .desktop-text-inline {
+    display: none !important;
+  }
+  .mobile-text-inline {
+    display: inline !important;
+  }
   .app-header {
-    padding: 0.45rem 0.65rem;
-    gap: 0.35rem;
+    padding: 0.4rem 0.55rem;
+    gap: 0.25rem;
+    width: 100%;
+    max-width: 100vw;
+    box-sizing: border-box;
   }
   .brand {
-    font-size: 0.95rem;
-    gap: 0.35rem;
+    font-size: 0.92rem;
+    gap: 0.3rem;
+    flex-shrink: 1;
+    min-width: 0;
+  }
+  .brand-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .brand-pdf {
+    display: none; /* Hide 'PDF' on mobile header to save 25px */
   }
   .brand-badge {
     display: none; /* Hide admin badge on ultra-small screens */
   }
   .nav-actions {
     gap: 0.25rem;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
   }
   .support-badge {
-    display: none; /* Hide verbose support text on ultra-compact mobile header */
+    display: none; /* Hide verbose support text on mobile header */
   }
   .pricing-nav-btn {
-    padding: 0.2rem 0.45rem;
-    font-size: 0.72rem;
-    gap: 0.2rem;
+    padding: 0.2rem 0.38rem;
+    font-size: 0.7rem;
+    gap: 0.18rem;
+    white-space: nowrap;
   }
   .pricing-nav-btn .discount-pill-nav {
-    font-size: 0.65rem;
-    padding: 0.1rem 0.3rem;
+    font-size: 0.62rem;
+    padding: 0.08rem 0.25rem;
   }
   #navGuest {
     gap: 0.25rem;
+    display: flex;
+    align-items: center;
   }
   #navGuest .btn {
-    padding: 0.25rem 0.45rem;
+    padding: 0.25rem 0.42rem;
     font-size: 0.72rem;
+    white-space: nowrap;
+  }
+  .hero-headline {
+    font-size: 1.55rem;
+    line-height: 1.22;
+  }
+  .hero-lead {
+    font-size: 0.84rem;
+    line-height: 1.4;
   }
   .bento-metrics-grid {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 360px) {
+  .app-header {
+    padding: 0.35rem 0.45rem;
+    gap: 0.2rem;
+  }
+  .brand-icon {
+    font-size: 0.8rem;
+  }
+  .brand-name {
+    font-size: 0.85rem;
+  }
+  .pricing-nav-btn {
+    font-size: 0.68rem;
+    padding: 0.18rem 0.3rem;
+  }
+  #navGuest .btn {
+    padding: 0.2rem 0.35rem;
+    font-size: 0.68rem;
   }
 }
 

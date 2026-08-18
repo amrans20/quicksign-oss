@@ -2,6 +2,20 @@
 
 All notable changes to **QuickSign** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [1.1.4] - 2026-08-19
+
+### Added
+- **Mobile Header Option A & Zero Horizontal Overflow (`style.css`, `index.html`):**
+  - Added global `overflow-x: hidden; max-width: 100vw;` guard on root containers.
+  - Implemented Option A responsive header tokens: hides "PDF" brand suffix on small viewports and applies responsive text spans (`Create Account` on desktop, `Sign Up` on mobile), ensuring all header actions fit neatly in $\le 360\text{px}$ viewports without button clipping or horizontal scrolling.
+- **Mobile Hero Ergonomics & Parallel Feature Highlights (`style.css`, `index.html`):**
+  - Hid heavy Neumorphic glass tablet preview (`.hero-right`) on mobile devices ($\le 768\text{px}$), pulling the upload dropzone and Direct Self-Sign studio directly into the first viewport (above the fold).
+  - Transformed `.mini-features-row` into a parallel 2-column side-by-side grid (`1fr 1fr`) on mobile devices with squircle icons and snug typography, matching the Image-3 layout.
+- **Release Versioning & Cache-Busting:**
+  - Upgraded package version to `1.1.4` and bumped asset query strings `?v=1.1.4` across all HTML templates.
+
+---
+
 ## [1.1.3] - 2026-08-19
 
 ### Added
