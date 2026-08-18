@@ -173,8 +173,8 @@ app.use(express.static(PUBLIC_DIR, {
     ) {
       res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=3600');
     } else if (filePath.endsWith('.html')) {
-      // HTML entrypoints revalidate to ensure immediate UI updates
-      res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+      // HTML entrypoints revalidate immediately to ensure instant UI and script tag updates
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     }
   }
 }));
@@ -931,7 +931,15 @@ app.get('/api/rooms/:id/signer-session', (req, res) => {
     });
   }
 
-  const token = req.query.token;
+  let token = req.query.token;
+  if (!token && req.user && req.user.email) {
+    const allSigners = RoomSignerModel.getByRoomId(room.id);
+    const mySigner = allSigners.find(s => s.signer_email.toLowerCase() === req.user.email.toLowerCase());
+    if (mySigner) {
+      token = mySigner.token;
+    }
+  }
+
   if (!token) {
     return res.status(403).json({
       isSequential: true,
@@ -1023,7 +1031,15 @@ app.post('/api/rooms/:id/signatures', (req, res) => {
 
   let effectiveSignerName = (req.body.signerName || 'Signer').trim();
   if (room.is_sequential) {
-    const token = req.body.token || req.query.token;
+    let token = req.body.token || req.query.token;
+    if (!token && req.user && req.user.email) {
+      const allSigners = RoomSignerModel.getByRoomId(room.id);
+      const mySigner = allSigners.find(s => s.signer_email.toLowerCase() === req.user.email.toLowerCase() && s.step_order === room.current_step);
+      if (mySigner) {
+        token = mySigner.token;
+      }
+    }
+
     if (!token) {
       return res.status(403).json({ error: 'TOKEN_REQUIRED', message: 'A valid signer access token is required for this sequential document.' });
     }
@@ -1188,7 +1204,15 @@ app.post('/api/rooms/:id/complete-step', async (req, res) => {
     return res.status(400).json({ error: 'This document has already been finalized and sealed.' });
   }
 
-  const token = req.body.token || req.query.token;
+  let token = req.body.token || req.query.token;
+  if (!token && req.user && req.user.email) {
+    const allSigners = RoomSignerModel.getByRoomId(room.id);
+    const mySigner = allSigners.find(s => s.signer_email.toLowerCase() === req.user.email.toLowerCase() && s.step_order === room.current_step);
+    if (mySigner) {
+      token = mySigner.token;
+    }
+  }
+
   if (!token) {
     return res.status(403).json({ error: 'Token is required' });
   }

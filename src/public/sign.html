@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
   <title>Sign Document - QuickSignPDF</title>
-  <link rel="stylesheet" href="/css/style.css">
-  <link rel="stylesheet" href="/css/viewer.css">
+  <link rel="stylesheet" href="/css/style.css?v=1.0.10">
+  <link rel="stylesheet" href="/css/viewer.css?v=1.0.10">
   <!-- PDF.js CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
@@ -234,10 +234,10 @@
       <div style="width: 60px; height: 60px; background: var(--success-light); color: var(--success); border-radius: var(--radius-full); display: flex; align-items: center; justify-content: center; font-size: 2rem; margin: 0 auto 1.25rem;">
         ✓
       </div>
-      <h3 style="font-size: 1.35rem; font-weight: 800; color: var(--text-primary); margin-bottom: 0.5rem;">
+      <h3 style="font-size: 1.35rem; font-weight: 800; color: var(--text-primary); margin-bottom: 0.5rem;" id="completionModalTitle">
         Signature Confirmed & Saved
       </h3>
-      <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.5; margin-bottom: 1.25rem;">
+      <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.5; margin-bottom: 1.25rem;" id="completionModalDesc">
         Your signature has been securely placed on the document. You're all done — <strong style="color: var(--text-primary);">it is completely safe to close this page.</strong>
       </p>
 
@@ -315,7 +315,7 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="/js/signaturePad.js"></script>
-  <script src="/js/viewer.js"></script>
+  <script src="/js/signaturePad.js?v=1.0.10"></script>
+  <script src="/js/viewer.js?v=1.0.10"></script>
 </body>
 </html>

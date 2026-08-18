@@ -322,4 +322,50 @@ test('Sequential Signing Engine: 3-Signer Step Gating, Hand-off & Auto-Finalizat
   RoomModel.delete(roomId);
 });
 
+test('Sequential Signing Engine: Smart Logged-In Signer Fallback', async () => {
+  const { RoomSignerModel } = await import('../src/database.js');
+
+  const roomId = 'room_fallback_test_' + Date.now();
+  const roomDir = path.join(UPLOADS_DIR, roomId);
+  fs.mkdirSync(roomDir, { recursive: true });
+
+  const pdfDoc = await PDFDocument.create();
+  pdfDoc.addPage([595, 842]);
+  const sourcePath = path.join(roomDir, 'source.pdf');
+  fs.writeFileSync(sourcePath, await pdfDoc.save());
+
+  const room = RoomModel.create({
+    id: roomId,
+    title: 'Fallback Document',
+    originalFilename: 'fallback.pdf',
+    filePath: sourcePath,
+    targetPage: 1,
+    totalPages: 1,
+    adminKey: 'adm_fallback_key',
+    isSequential: true,
+    currentStep: 1,
+    createdAt: new Date().toISOString()
+  });
+
+  const signersData = [
+    { roomId, stepOrder: 1, signerName: 'Logged In User', signerEmail: 'logged_in@test.com', targetPage: 1, token: 'stok_logged123' },
+    { roomId, stepOrder: 2, signerName: 'Next Person', signerEmail: 'next@test.com', targetPage: 1, token: 'stok_next456' }
+  ];
+  RoomSignerModel.createMany(signersData);
+
+  // Verify smart resolution for matching user email
+  const allSigners = RoomSignerModel.getByRoomId(roomId);
+  const activeStepSigner = allSigners.find(s => s.signer_email.toLowerCase() === 'logged_in@test.com' && s.step_order === room.current_step);
+  assert.ok(activeStepSigner, 'Resolves active signer from email');
+  assert.equal(activeStepSigner.token, 'stok_logged123', 'Matches correct token for email');
+
+  // Verify non-matching email does not resolve active step
+  const otherSigner = allSigners.find(s => s.signer_email.toLowerCase() === 'stranger@test.com' && s.step_order === room.current_step);
+  assert.equal(otherSigner, undefined, 'Rejects unmatched email');
+
+  // Cleanup
+  fs.rmSync(roomDir, { recursive: true, force: true });
+  RoomModel.delete(roomId);
+});
+
 

@@ -10,6 +10,8 @@
   const btnCancelPlacement = document.getElementById('btnCancelPlacement');
   const btnSignerAuth = document.getElementById('btnSignerAuth');
   const completionModal = document.getElementById('completionModal');
+  const completionModalTitle = document.getElementById('completionModalTitle');
+  const completionModalDesc = document.getElementById('completionModalDesc');
   const btnCloseCompletionModal = document.getElementById('btnCloseCompletionModal');
   const btnCloseCompletionModalPro = document.getElementById('btnCloseCompletionModalPro');
   const btnSignAnotherPage = document.getElementById('btnSignAnotherPage');
@@ -944,8 +946,22 @@
           stopPolling();
         }
 
-        // Show completion confirmation
+        // Show completion confirmation with clean hand-off copy (no "Sign Another Page")
         if (completionModal) {
+          if (btnSignAnotherPage) {
+            btnSignAnotherPage.style.display = 'none';
+          }
+          if (completionModalTitle) {
+            completionModalTitle.textContent = data.allCompleted 
+              ? 'Document Fully Signed & Sealed' 
+              : 'Step Completed & Handed Off';
+          }
+          if (completionModalDesc) {
+            completionModalDesc.innerHTML = data.allCompleted
+              ? 'Thank you! The document has been fully signed and sealed. The document owner has received the finalized PDF copy. <strong style="color: var(--text-primary);">You may now safely close this window.</strong>'
+              : 'Thank you! Your signatures have been securely recorded. The next signer has been notified via email. <strong style="color: var(--text-primary);">You may now safely close this window.</strong>';
+          }
+
           const isPro = Boolean(currentUser && currentUser.isProActive);
           if (completionUpsellSection) completionUpsellSection.style.display = isPro ? 'none' : 'block';
           if (completionProSection) completionProSection.style.display = isPro ? 'block' : 'none';
@@ -1013,6 +1029,20 @@
 
       // Trigger reassurance viral completion dialog with smart Pro detection
       if (completionModal) {
+        if (btnSignAnotherPage) {
+          btnSignAnotherPage.style.display = 'block';
+        }
+        if (completionModalTitle) {
+          completionModalTitle.textContent = 'Signature Confirmed & Saved';
+        }
+        if (completionModalDesc) {
+          completionModalDesc.innerHTML = `Your signature has been securely placed on the document. ${
+            roomData && roomData.isSequential 
+              ? 'You can sign additional pages or click <strong>Finish &amp; Hand Off</strong> when done.' 
+              : "You're all done — <strong style=\"color: var(--text-primary);\">it is completely safe to close this page.</strong>"
+          }`;
+        }
+
         const isPro = Boolean(currentUser && currentUser.isProActive);
         if (completionUpsellSection) {
           completionUpsellSection.style.display = isPro ? 'none' : 'block';
