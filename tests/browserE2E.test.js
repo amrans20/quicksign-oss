@@ -268,6 +268,9 @@ test('Browser Test 3: Direct Self-Signing Studio & Ephemeral API Stamping', asyn
   assert.ok(selfSignHtml.includes('btnDownloadPdf'), 'Contains Download Signed PDF button');
   assert.ok(selfSignHtml.includes('downloadSuccessModal'), 'Contains Download Success Modal');
   assert.ok(selfSignHtml.includes('You can close this page'), 'Success dialog mentions You can close this page');
+  assert.ok(selfSignHtml.includes('Sessions expire after 30 minutes of inactivity. Please select your document again to continue.'), 'Contains simplified timeout copy');
+  assert.ok(selfSignHtml.includes('id="tabSaved"'), 'Contains Saved signatures tab');
+  assert.ok(selfSignHtml.includes('id="slotCard1"'), 'Contains 3-slot preset manager');
   assert.ok(selfSignHtml.includes('id="zoomHud"'), 'Contains floating zoom HUD');
 
   // 2. Generate a 2-page sample PDF

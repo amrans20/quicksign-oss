@@ -351,6 +351,9 @@
         showToast('Signature Pad is initializing...');
         return;
       }
+      // Re-read local storage slots so any signatures created in other tabs are loaded
+      sigPad.loadLocalStorageSlots();
+      sigPad.renderSlotsUI();
       sigPad.open((sigResult) => {
         startPlacement(sigResult);
       });
@@ -821,6 +824,7 @@
 
   // Initial load check from IndexedDB
   async function init() {
+    initSignaturePad();
     const result = await getStoredPdfFromIndexedDB();
     if (result.valid && result.data && result.data.file) {
       loadPdfDocument(result.data.file, result.data.filename, result.data.title);
