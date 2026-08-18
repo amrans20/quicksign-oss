@@ -153,6 +153,14 @@ async function checkAuth() {
 
 // Sequential Management Elements
 const chipSequential = document.getElementById('chipSequential');
+const sequentialBentoGrid = document.getElementById('sequentialBentoGrid');
+const bentoFilename = document.getElementById('bentoFilename');
+const bentoPages = document.getElementById('bentoPages');
+const bentoScope = document.getElementById('bentoScope');
+const bentoExpiry = document.getElementById('bentoExpiry');
+const roomHeaderIcon = document.getElementById('roomHeaderIcon');
+const roomTypeLabel = document.getElementById('roomTypeLabel');
+
 const sequentialTrackerSection = document.getElementById('sequentialTrackerSection');
 const currentStepPill = document.getElementById('currentStepPill');
 const btnResendStepEmail = document.getElementById('btnResendStepEmail');
@@ -178,11 +186,13 @@ async function fetchRoomState() {
       chipTargetPage.textContent = data.targetPage ? `🎯 Target: Page ${data.targetPage}` : '🎯 All Pages (Starts on Page 1)';
     }
 
+    let expiryFormatted = 'Sep 1, 2026';
     if (data.expiresAt) {
+      const expDate = new Date(data.expiresAt);
+      expiryFormatted = expDate.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
       const chipExpiry = document.getElementById('chipExpiry');
       if (chipExpiry) {
-        const expDate = new Date(data.expiresAt);
-        chipExpiry.textContent = `⏳ Available until ${expDate.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}`;
+        chipExpiry.textContent = `⏳ Available until ${expiryFormatted}`;
         chipExpiry.style.display = 'inline-flex';
       }
     }
@@ -209,20 +219,36 @@ async function fetchRoomState() {
 
     // Handle Sequential vs Standard Layouts
     if (data.isSequential) {
+      if (roomHeaderIcon) roomHeaderIcon.textContent = '📄';
+      if (roomTypeLabel) roomTypeLabel.textContent = 'Sequential Room';
       if (chipSequential) chipSequential.style.display = 'inline-flex';
-      if (sequentialTrackerSection) sequentialTrackerSection.style.display = 'block';
+      if (sequentialBentoGrid) {
+        sequentialBentoGrid.style.display = 'grid';
+        if (bentoFilename) bentoFilename.textContent = data.originalFilename || 'Document.pdf';
+        if (bentoPages) bentoPages.textContent = `${data.totalPages} Page${data.totalPages > 1 ? 's' : ''}`;
+        if (bentoScope) bentoScope.textContent = data.targetPage ? `Target: Page ${data.targetPage}` : 'All Pages (Starts Pg 1)';
+        if (bentoExpiry) bentoExpiry.textContent = expiryFormatted;
+      }
+      if (sequentialTrackerSection) sequentialTrackerSection.style.display = 'flex';
       if (genericShareSection) genericShareSection.style.display = 'none';
       if (rosterTitleText) rosterTitleText.textContent = 'Sequential Routing Roster';
+      if (sequentialSignersTableContainer) sequentialSignersTableContainer.style.display = 'block';
+      if (standardSignaturesTableContainer) standardSignaturesTableContainer.style.display = 'none';
+      
       renderSequentialWorkflow(data);
     } else {
+      if (roomHeaderIcon) roomHeaderIcon.textContent = '👥';
+      if (roomTypeLabel) roomTypeLabel.textContent = 'Room';
       if (chipSequential) chipSequential.style.display = 'none';
+      if (sequentialBentoGrid) sequentialBentoGrid.style.display = 'none';
       if (sequentialTrackerSection) sequentialTrackerSection.style.display = 'none';
       if (genericShareSection) genericShareSection.style.display = 'block';
       if (rosterTitleText) rosterTitleText.textContent = 'Signatures Collected';
       if (sequentialSignersTableContainer) sequentialSignersTableContainer.style.display = 'none';
-    }
+      if (standardSignaturesTableContainer) standardSignaturesTableContainer.style.display = 'block';
 
-    renderRoster(data.signatures || []);
+      renderRoster(data.signatures || []);
+    }
   } catch (err) {
     console.error('Error fetching room:', err);
   }
@@ -233,18 +259,19 @@ function renderSequentialWorkflow(roomData) {
   const signers = roomData.signers || [];
   const currentStep = roomData.currentStep || 1;
   const isDocFinal = Boolean(roomData.isFinalized || roomData.is_finalized);
+  const signatures = roomData.signatures || [];
+
+  if (sigCount) {
+    sigCount.textContent = signatures.length;
+  }
 
   if (currentStepPill) {
     if (isDocFinal) {
       currentStepPill.textContent = 'All Steps Complete ✅';
-      currentStepPill.style.background = '#ecfdf5';
-      currentStepPill.style.color = '#065f46';
-      currentStepPill.style.borderColor = '#a7f3d0';
+      currentStepPill.className = 'status-badge stamped';
     } else {
-      currentStepPill.textContent = `Step ${currentStep} of ${signers.length} Active ✍️`;
-      currentStepPill.style.background = '#eff6ff';
-      currentStepPill.style.color = '#1d4ed8';
-      currentStepPill.style.borderColor = '#bfdbfe';
+      currentStepPill.textContent = `● Step ${currentStep} of ${signers.length} Active`;
+      currentStepPill.className = 'status-badge active-turn';
     }
   }
 
@@ -257,12 +284,12 @@ function renderSequentialWorkflow(roomData) {
     const stepHtmls = signers.map((signer, idx) => {
       let stepClass = 'pending';
       let icon = '⏸️';
-      let label = signer.signer_name || signer.signer_email.split('@')[0];
+      let label = signer.signerName || signer.signer_name || (signer.signerEmail || signer.signer_email || '').split('@')[0];
 
       if (signer.status === 'signed' || isDocFinal) {
         stepClass = 'completed';
         icon = '✓';
-      } else if (signer.step_order === currentStep) {
+      } else if ((signer.stepOrder || signer.step_order) === currentStep) {
         stepClass = 'active';
         icon = '✍️';
       }
@@ -270,7 +297,7 @@ function renderSequentialWorkflow(roomData) {
       return `
         <div class="stepper-step ${stepClass}">
           <span>${icon}</span>
-          <span>Step ${signer.step_order}: ${escapeHtml(label)}</span>
+          <span>Step ${signer.stepOrder || signer.step_order}: ${escapeHtml(label)}</span>
         </div>
       `;
     });
@@ -279,29 +306,64 @@ function renderSequentialWorkflow(roomData) {
   }
 
   // 2. Render Sequential Signers Table
-  if (sequentialSignersTableContainer && sequentialSignersTbody) {
-    sequentialSignersTableContainer.style.display = 'block';
+  if (sequentialSignersTbody) {
+    if (signers.length === 0) {
+      sequentialSignersTbody.innerHTML = `
+        <tr>
+          <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 3rem 1.5rem;">
+            <div style="font-size: 2rem; margin-bottom: 0.5rem;">✍️</div>
+            <div style="font-weight: 800; font-size: 1.05rem; color: var(--text-primary);">No signatures collected yet</div>
+            <div style="font-size: 0.84rem; margin-top: 0.25rem;">Share the link above with your signers to get started!</div>
+          </td>
+        </tr>
+      `;
+      return;
+    }
 
     sequentialSignersTbody.innerHTML = signers.map(s => {
-      const privateUrl = `${window.location.origin}/sign/${roomId}?token=${s.token}`;
+      const privateUrl = s.signUrl || `${window.location.origin}/sign/${roomId}?token=${s.token}`;
+      const stepNum = s.stepOrder || s.step_order;
+      const sName = s.signerName || s.signer_name || 'Signer';
+      const sEmail = s.signerEmail || s.signer_email || '';
+      const initial = (sName.trim()[0] || 'S').toUpperCase();
       let statusBadge = '';
+      let avatarClass = 'signer-avatar';
+      let signedTimeText = 'Awaiting signature...';
 
       if (s.status === 'signed' || isDocFinal) {
-        statusBadge = '<span class="status-chip" style="background: #ecfdf5; color: #065f46; border-color: #a7f3d0;">✓ Signed</span>';
-      } else if (s.step_order === currentStep) {
-        statusBadge = '<span class="status-chip" style="background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe;">✍️ Current Turn</span>';
+        statusBadge = '<span class="status-badge stamped">✓ Signed</span>';
+        avatarClass = 'signer-avatar green';
+        if (s.signedAt || s.signed_at) {
+          const dt = new Date(s.signedAt || s.signed_at);
+          signedTimeText = dt.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) + ' ' + dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        } else {
+          signedTimeText = 'Signed';
+        }
+      } else if (stepNum === currentStep) {
+        statusBadge = '<span class="status-badge active-turn">✍️ Current Turn</span>';
+        avatarClass = 'signer-avatar blue';
       } else {
-        statusBadge = '<span class="status-chip" style="background: var(--bg-muted); color: var(--text-muted); border-color: var(--border);">⏸️ Queued</span>';
+        statusBadge = '<span class="status-badge queued">⏸️ Queued</span>';
+        signedTimeText = 'Queued';
       }
+
+      const targetPgVal = s.targetPage || s.target_page || roomData.targetPage || 1;
 
       return `
         <tr>
-          <td><strong style="color: var(--text-muted);">#${s.step_order}</strong></td>
+          <td style="color: var(--text-muted); font-weight: 700;">#${stepNum}</td>
           <td>
-            <div style="font-weight: 700; color: var(--text-primary); font-size: 0.92rem;">${escapeHtml(s.signer_name || 'Signer')}</div>
-            <div style="font-size: 0.8rem; color: var(--text-secondary);">${escapeHtml(s.signer_email)}</div>
+            <div style="display: flex; align-items: center; gap: 0.65rem;">
+              <div class="${avatarClass}">${s.status === 'signed' ? '✓' : (stepNum === currentStep ? '✍️' : initial)}</div>
+              <div>
+                <div style="font-weight: 700; color: var(--text-primary);">${escapeHtml(sName)}</div>
+                <div style="font-size: 0.78rem; color: var(--text-secondary);">${escapeHtml(sEmail)}</div>
+              </div>
+            </div>
           </td>
-          <td><span class="status-chip page-badge">${s.target_page ? `Page ${s.target_page}` : (roomData.targetPage ? `Page ${roomData.targetPage}` : 'Page 1')}</span></td>
+          <td style="color: var(--text-secondary);">${escapeHtml(s.signerTitle || s.signer_title || '—')}</td>
+          <td><span class="status-badge page">Page ${targetPgVal}</span></td>
+          <td style="font-size: 0.82rem; color: var(--text-secondary);">${signedTimeText}</td>
           <td>${statusBadge}</td>
           <td style="text-align: right;">
             <button type="button" class="btn btn-secondary btn-sm" onclick="copySignerLink('${privateUrl}', this)" style="font-size: 0.78rem; padding: 0.25rem 0.55rem; white-space: nowrap;">
@@ -362,7 +424,7 @@ if (btnResendStepEmail) {
   });
 }
 
-// Render Signatures Table
+// Render Signatures Table (Standard Non-Sequential)
 function renderRoster(signatures) {
   sigCount.textContent = signatures.length;
 
@@ -371,7 +433,7 @@ function renderRoster(signatures) {
       <tr>
         <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2.5rem 1rem;">
           <div style="font-size: 1.8rem; margin-bottom: 0.5rem;">✍️</div>
-          <div style="font-weight: 600; font-size: 0.95rem; color: var(--text-primary);">No signatures collected yet</div>
+          <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary);">No signatures collected yet</div>
           <div style="font-size: 0.825rem; margin-top: 0.25rem;">Share the link above with your signers to get started!</div>
         </td>
       </tr>
@@ -379,16 +441,28 @@ function renderRoster(signatures) {
     return;
   }
 
+  const avatarColors = ['signer-avatar', 'signer-avatar blue', 'signer-avatar green'];
+
   rosterTbody.innerHTML = signatures.map((sig, idx) => {
-    const timeFormatted = new Date(sig.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const sName = sig.signerName || 'Signer';
+    const initial = (sName.trim()[0] || 'S').toUpperCase();
+    const avatarClass = avatarColors[idx % avatarColors.length];
+    const dt = new Date(sig.createdAt);
+    const timeFormatted = dt.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) + ' ' + dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
     return `
       <tr>
-        <td><strong style="color: var(--text-muted);">#${idx + 1}</strong></td>
-        <td><strong style="color: var(--text-primary); font-size: 0.95rem;">${escapeHtml(sig.signerName)}</strong></td>
+        <td style="color: var(--text-muted); font-weight: 700;">${idx + 1}</td>
+        <td>
+          <div style="display: flex; align-items: center; gap: 0.65rem;">
+            <div class="${avatarClass}">${initial}</div>
+            <span style="font-weight: 700; color: var(--text-primary);">${escapeHtml(sName)}</span>
+          </div>
+        </td>
         <td style="color: var(--text-secondary);">${escapeHtml(sig.signerTitle || '—')}</td>
-        <td><span class="status-chip page-badge">Page ${sig.page}</span></td>
-        <td style="font-size: 0.85rem; color: var(--text-secondary);">${timeFormatted}</td>
-        <td><span class="status-chip">✓ Stamped</span></td>
+        <td><span class="status-badge page">Page ${sig.page}</span></td>
+        <td style="font-size: 0.82rem; color: var(--text-secondary);">${timeFormatted}</td>
+        <td><span class="status-badge stamped">✓ Stamped</span></td>
       </tr>
     `;
   }).join('');

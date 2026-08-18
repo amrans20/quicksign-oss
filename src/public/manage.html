@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Manage Signing Room - QuickSignPDF</title>
-  <link rel="stylesheet" href="/css/style.css?v=1.1.2">
+  <link rel="stylesheet" href="/css/style.css?v=1.1.3">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
@@ -48,59 +48,112 @@
 
   <main class="main-container">
     <!-- Back to Rooms breadcrumb link -->
-    <div style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">
-      <a href="/" style="color: var(--primary); font-size: 0.85rem; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem;">
+    <div style="margin-bottom: 0.85rem; display: flex; justify-content: space-between; align-items: center;">
+      <a href="/" style="color: var(--primary); font-size: 0.85rem; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem;">
         <span>← Back to Document Dashboard</span>
       </a>
       <span id="roomCreatedTime" style="font-size: 0.8rem; color: var(--text-muted);"></span>
     </div>
 
     <!-- Document Overview Card -->
-    <div class="card" style="margin-bottom: 1.5rem;">
+    <div class="card" style="margin-bottom: 1.25rem; padding: 1.5rem 1.75rem;">
       <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
-        <div style="flex: 1; min-width: 260px;">
-          <h1 id="docTitleHeading" style="font-size: 1.45rem; font-weight: 800; color: var(--text-primary); line-height: 1.3;">
-            Loading Document...
-          </h1>
-          <div class="doc-meta-bar" id="docMetaBar">
-            <span class="doc-chip" id="chipFilename">📄 Loading...</span>
-            <span class="doc-chip total-pages" id="chipPages">📑 - Pages</span>
-            <span class="doc-chip target-page" id="chipTargetPage">🎯 Target: -</span>
-            <span class="doc-chip" id="chipSequential" style="display: none; background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe;">🔀 Sequential Workflow</span>
-            <span class="doc-chip expiry-date" id="chipExpiry" style="display: none;">⏳ Available until -</span>
+        <div style="display: flex; gap: 1rem; align-items: flex-start; flex: 1; min-width: 260px;">
+          <div class="room-squircle-icon" id="roomHeaderIcon">👥</div>
+          <div>
+            <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;" id="roomTypeLabel">Room</div>
+            <h1 id="docTitleHeading" style="font-size: 1.45rem; font-weight: 800; color: var(--text-primary); line-height: 1.25;">
+              Loading Document...
+            </h1>
+            <div class="doc-meta-bar" id="docMetaBar" style="margin-top: 0.5rem;">
+              <span class="doc-chip" id="chipFilename">📄 Loading...</span>
+              <span class="doc-chip total-pages" id="chipPages">📑 - Pages</span>
+              <span class="doc-chip target-page" id="chipTargetPage">🎯 Target: -</span>
+              <span class="doc-chip" id="chipSequential" style="display: none; background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe;">🔀 Sequential Workflow</span>
+              <span class="doc-chip expiry-date" id="chipExpiry" style="display: none;">⏳ Available until -</span>
+            </div>
           </div>
         </div>
-        <a id="btnPreviewDocument" href="#" target="_blank" class="btn btn-secondary btn-sm" style="font-weight: 700; white-space: nowrap;">
-          <span>Open Signer View</span> ↗
-        </a>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+          <a id="btnPreviewDocument" href="#" target="_blank" class="btn btn-secondary btn-sm" style="font-weight: 700; white-space: nowrap;">
+            <span>Open Signer View</span> ↗
+          </a>
+        </div>
       </div>
+    </div>
 
-      <!-- Sequential Progress Stepper -->
-      <div id="sequentialTrackerSection" style="display: none; margin-top: 1.25rem; border-top: 1px solid var(--border); padding-top: 1.25rem;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; flex-wrap: wrap; gap: 0.5rem;">
-          <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary);">
-            <span>🔀 Step-by-Step Sequence</span>
-            <span id="currentStepPill" style="font-size: 0.75rem; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 0.2rem 0.5rem; border-radius: 9999px; font-weight: 700; margin-left: 0.4rem;">Step 1 Active</span>
+    <!-- 5-Item Bento Metadata Grid (Visible for Sequential Mode) -->
+    <div class="bento-metrics-grid" id="sequentialBentoGrid" style="display: none;">
+      <div class="metric-bento-card">
+        <div class="metric-bento-icon blue">📄</div>
+        <div class="metric-bento-content">
+          <strong id="bentoFilename">Document.pdf</strong>
+          <span>PDF Document</span>
+        </div>
+      </div>
+      <div class="metric-bento-card">
+        <div class="metric-bento-icon purple">📑</div>
+        <div class="metric-bento-content">
+          <strong id="bentoPages">- Pages</strong>
+          <span>Document Length</span>
+        </div>
+      </div>
+      <div class="metric-bento-card">
+        <div class="metric-bento-icon green">🎯</div>
+        <div class="metric-bento-content">
+          <strong id="bentoScope">All Pages</strong>
+          <span>Signing Scope</span>
+        </div>
+      </div>
+      <div class="metric-bento-card">
+        <div class="metric-bento-icon blue">🔀</div>
+        <div class="metric-bento-content">
+          <strong>Sequential Workflow</strong>
+          <span>Signing Order</span>
+        </div>
+      </div>
+      <div class="metric-bento-card">
+        <div class="metric-bento-icon amber">📅</div>
+        <div class="metric-bento-content">
+          <strong id="bentoExpiry">Available until -</strong>
+          <span>Expiration Date</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sequential Progress Stepper Banner -->
+    <div id="sequentialTrackerSection" style="display: none;" class="step-sequence-banner">
+      <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+        <div style="width: 32px; height: 32px; border-radius: 8px; background: #eff6ff; color: #2563eb; display: flex; align-items: center; justify-content: center; font-weight: 800;">🔀</div>
+        <div>
+          <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+            <strong style="font-size: 0.95rem; color: var(--text-primary);">Step-by-Step Sequence</strong>
+            <span id="currentStepPill" class="status-badge active-turn">Step 1 Active</span>
           </div>
-          <button type="button" class="btn btn-secondary btn-sm" id="btnResendStepEmail" style="font-size: 0.78rem; padding: 0.25rem 0.65rem; font-weight: 600;">
-            <span>📧 Resend Current Signer Email</span>
-          </button>
+          <div style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 0.15rem;">Signers will be notified automatically in the exact order listed below.</div>
         </div>
-        <div class="sequential-stepper" id="sequentialStepper"></div>
       </div>
+      <div>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnResendStepEmail" style="font-size: 0.78rem; padding: 0.3rem 0.75rem; font-weight: 600;">
+          <span>📧 Resend Current Signer Email</span>
+        </button>
+      </div>
+      <div class="sequential-stepper" id="sequentialStepper" style="width: 100%; margin-top: 0.85rem;"></div>
+    </div>
 
-      <div id="genericShareSection" style="margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1.25rem;">
-        <label class="form-label" style="font-weight: 700;">Share This Single Link With All Signers:</label>
-        <div class="share-box">
-          <input type="text" id="shareUrlInput" class="share-input" readonly value="Loading link...">
-          <button type="button" class="btn btn-primary" id="btnCopyLink" style="white-space: nowrap; min-width: 110px;">
-            <span id="copyBtnIcon">📋</span> <span id="copyBtnText">Copy Link</span>
-          </button>
-        </div>
-        <p class="form-hint" style="margin-top: 0.4rem;">
-          Anyone with this link can jump directly to the designated page and stamp their signature simultaneously.
-        </p>
+    <!-- Standalone Share Single Link Card (Visible for Non-Sequential Mode) -->
+    <div id="genericShareSection" class="share-link-card">
+      <div style="font-size: 0.92rem; font-weight: 800; color: var(--text-primary);">Share This Single Link With All Signers</div>
+      <div class="share-input-box">
+        <span style="color: var(--text-muted); font-size: 1.05rem;">🔗</span>
+        <input type="text" id="shareUrlInput" class="share-link-text" readonly value="Loading link...">
+        <button type="button" class="btn btn-primary btn-sm" id="btnCopyLink" style="white-space: nowrap; min-width: 110px;">
+          <span id="copyBtnIcon">📋</span> <span id="copyBtnText">Copy Link</span>
+        </button>
       </div>
+      <p class="form-hint" style="margin-top: 0.5rem; font-size: 0.78rem; color: var(--text-secondary);">
+        Anyone with this link can jump directly to the designated page and stamp their signature simultaneously.
+      </p>
     </div>
 
     <!-- Signers Live Roster Card -->
@@ -121,33 +174,36 @@
       </div>
 
       <!-- Sequential Signers Roster Table -->
-      <div id="sequentialSignersTableContainer" style="display: none; margin-bottom: 1.5rem; overflow-x: auto;">
-        <table class="roster-table">
+      <div id="sequentialSignersTableContainer" class="roster-table-container" style="display: none;">
+        <table class="custom-roster-table">
           <thead>
             <tr>
-              <th style="width: 60px;">Step</th>
+              <th style="width: 45px;">#</th>
               <th>Signer</th>
-              <th style="width: 110px;">Target Pg</th>
-              <th style="width: 140px;">Status</th>
-              <th style="width: 160px; text-align: right;">Private Link</th>
+              <th>Title / Role</th>
+              <th>Target Pg</th>
+              <th>Signed At</th>
+              <th>Status</th>
+              <th style="text-align: right;">Actions</th>
             </tr>
           </thead>
           <tbody id="sequentialSignersTbody">
-            <!-- Populated by manage.js -->
+            <!-- Populated dynamically by manage.js -->
           </tbody>
         </table>
       </div>
 
-      <div id="standardSignaturesTableContainer" style="overflow-x: auto;">
-        <table class="roster-table">
+      <!-- Standard Non-Sequential Signatures Table -->
+      <div id="standardSignaturesTableContainer" class="roster-table-container">
+        <table class="custom-roster-table">
           <thead>
             <tr>
-              <th style="width: 50px;">#</th>
+              <th style="width: 45px;">#</th>
               <th>Signer Name</th>
               <th>Title / Role</th>
-              <th style="width: 110px;">Page</th>
-              <th style="width: 130px;">Signed At</th>
-              <th style="width: 120px;">Status</th>
+              <th>Page</th>
+              <th>Signed At</th>
+              <th>Status</th>
             </tr>
           </thead>
           <tbody id="rosterTbody">
@@ -163,13 +219,16 @@
       </div>
 
       <!-- Action Footer -->
-      <div style="margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div>
-          <div style="font-weight: 800; font-size: 1rem; color: var(--text-primary);">Ready to seal the document?</div>
-          <div class="form-hint">Finalizing permanently embeds all signatures into the vector PDF.</div>
+      <div class="seal-footer-bar">
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <div style="width: 38px; height: 38px; border-radius: 50%; background: #ecfdf5; border: 1px solid #a7f3d0; color: #059669; display: flex; align-items: center; justify-content: center; font-size: 1.15rem;">🛡️</div>
+          <div>
+            <div style="font-weight: 800; font-size: 0.95rem; color: var(--text-primary);">Ready to seal the document?</div>
+            <div style="font-size: 0.78rem; color: var(--text-secondary);">Finalizing permanently embeds all signatures into the vector PDF.</div>
+          </div>
         </div>
-        <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
-          <button type="button" class="btn btn-danger btn-sm" id="btnDeleteRoom" style="font-weight: 600;">
+        <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
+          <button type="button" class="btn btn-danger-outline btn-sm" id="btnDeleteRoom" style="font-weight: 600;">
             <span>🗑️ Delete Room</span>
           </button>
           <button type="button" class="btn btn-success" id="btnFinalize" style="font-weight: 700; padding: 0.7rem 1.4rem;">
@@ -314,6 +373,6 @@
     <span class="qs-whatsapp-tooltip">Chat with us</span>
   </a>
 
-  <script src="/js/manage.js?v=1.1.2"></script>
+  <script src="/js/manage.js?v=1.1.3"></script>
 </body>
 </html>

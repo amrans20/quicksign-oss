@@ -2,8 +2,50 @@
 
 All notable changes to **QuickSign** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [1.1.3] - 2026-08-19
 
-## [1.0.9] - 2026-08-18
+### Added
+- **Manage Room Visual Polish & 5-Item Bento Grid (`manage.html`, `manage.js`, `style.css`):**
+  - Added squircle room category icons, streamlined metadata pill row, and 5-item Bento metric cards for Sequential Rooms (`PDF Document`, `Document Length`, `Signing Scope`, `Signing Order`, `Expiration Date`).
+  - Dedicated "Share This Single Link With All Signers" card with integrated 1-click copy feedback.
+  - Dynamic avatar initial circles (`signer-avatar`) with soft color coding for signer rosters.
+  - Reassurance bottom sealing bar with shield reassurance icon, delete room outline, and solid emerald seal button.
+- **Unified Sequential Routing Roster Engine (`manage.js`, `manage.html`):**
+  - Resolved table desynchronization bug by unifying sequential step recipients into a single cohesive roster table with step numbers, avatars, contact info, target page badges, timestamps, status badges (`✓ Signed`, `✍️ Current Turn`, `⏸️ Queued`), and 1-click private signer link copy.
+  - Clean illustrated empty state with pen and document art when no signatures exist.
+- **Modern Light Theme Signature Pill Button (`sign.html`, `self-sign.html`, `viewer.css`):**
+  - Implemented high-contrast modern light theme floating signature button (`.modern-light-sign-btn`) with white background, subtle sky-blue border (`#dbeafe`), ambient elevated shadow, golden quill wave icon, and trailing chevron.
+  - Guaranteed pristine contrast over white PDF pages and dark background canvas alike.
+- **Option C: Hybrid Ultra-Compact 48px Viewer Header & Mobile Landing Polish (`sign.html`, `viewer.css`, `style.css`):**
+  - Snug 48px fixed viewer topbar preventing vertical screen consumption on mobile devices. Truncates long document titles with ellipsis and keeps controls compact (`🎯 Pg: 29` + `👤 Sign In`).
+  - Responsive landing page header optimizations preventing button wrapping and horizontal scroll on $\le 400\text{px}$ viewports.
+- **Version Bump & Cache-Busting:**
+  - Upgraded package version to `1.1.3` and bumped asset query strings `?v=1.1.3` across all 4 HTML templates (`index.html`, `sign.html`, `manage.html`, `self-sign.html`).
+
+---
+
+## [1.1.2] - 2026-08-19
+
+### Changed
+- Expanded 1280px Hero container and optimized above-the-fold viewport ergonomics.
+
+---
+
+## [1.1.1] - 2026-08-19
+
+### Added
+- Document Rooms dashboard redesign with client-side live search filtering and centered site footer.
+
+---
+
+## [1.1.0] - 2026-08-19
+
+### Added
+- Sequential turn-based signing engine and ephemeral in-memory direct self-signing studio.
+
+---
+
+
 
 ### Added
 - **Floating Action Button (FAB) for WhatsApp Customer Support & Sales (`index.html`, `manage.html`, `style.css`):**

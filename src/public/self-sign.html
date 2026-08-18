@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
   <title>Direct Self-Sign - QuickSignPDF</title>
-  <link rel="stylesheet" href="/css/style.css?v=1.1.2">
-  <link rel="stylesheet" href="/css/viewer.css?v=1.1.2">
+  <link rel="stylesheet" href="/css/style.css?v=1.1.3">
+  <link rel="stylesheet" href="/css/viewer.css?v=1.1.3">
   <!-- PDF.js CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
@@ -69,8 +69,15 @@
 
   <!-- Bottom Floating Action Bar -->
   <div class="signer-action-bar" id="signerActionBar" style="display: none;">
-    <button type="button" class="btn btn-primary" id="btnOpenSignModal">
-      <span>✍️ Add Signature</span>
+    <button type="button" class="modern-light-sign-btn" id="btnOpenSignModal">
+      <span class="quill-icon-art">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M4 20c2-1 4-1 6 0s4 1 6 0" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span>Add Signature</span>
+      <span class="chevron-right-blue">›</span>
     </button>
     
     <div id="placementGuideText" class="placement-guide-text" style="display: none;">
@@ -284,7 +291,7 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="/js/signaturePad.js?v=1.1.2"></script>
-  <script src="/js/selfSign.js?v=1.1.2"></script>
+  <script src="/js/signaturePad.js?v=1.1.3"></script>
+  <script src="/js/selfSign.js?v=1.1.3"></script>
 </body>
 </html>
