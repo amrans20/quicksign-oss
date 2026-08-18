@@ -939,22 +939,53 @@ btnSubmit.addEventListener('click', () => {
 
 // Direct Self-Sign Action
 const btnDirectSelfSign = document.getElementById('btnDirectSelfSign');
-if (btnDirectSelfSign) {
-  btnDirectSelfSign.addEventListener('click', async () => {
-    if (!selectedFile) {
-      // If no file selected yet, open file selection dialog
-      pdfInput.click();
-      return;
+const selfSignTransitionModal = document.getElementById('selfSignTransitionModal');
+
+async function launchDirectSelfSign(file) {
+  try {
+    if (selfSignTransitionModal) {
+      selfSignTransitionModal.classList.add('active');
+    }
+    if (btnDirectSelfSign) {
+      btnDirectSelfSign.disabled = true;
+      btnDirectSelfSign.innerHTML = '<span>⏳ Launching Signing Studio...</span>';
     }
 
-    try {
-      btnDirectSelfSign.disabled = true;
-      btnDirectSelfSign.innerHTML = '<span>⏳ Opening Signing Studio...</span>';
-      await saveFileToSelfSignStorage(selectedFile);
+    await saveFileToSelfSignStorage(file);
+    // Smooth 1.2s transition for high perceived quality
+    setTimeout(() => {
       window.location.href = '/self-sign';
-    } catch (err) {
-      console.warn('Direct transfer failed:', err);
-      window.location.href = '/self-sign';
+    }, 1200);
+  } catch (err) {
+    console.warn('Direct transfer failed:', err);
+    window.location.href = '/self-sign';
+  }
+}
+
+if (btnDirectSelfSign) {
+  btnDirectSelfSign.addEventListener('click', async () => {
+    if (selectedFile) {
+      launchDirectSelfSign(selectedFile);
+    } else {
+      // If no file selected yet, open file selection dialog
+      const tempInput = document.createElement('input');
+      tempInput.type = 'file';
+      tempInput.accept = 'application/pdf,.pdf';
+      tempInput.style.display = 'none';
+      document.body.appendChild(tempInput);
+
+      tempInput.addEventListener('change', async (e) => {
+        if (e.target.files && e.target.files[0]) {
+          const pickedFile = e.target.files[0];
+          if (pickedFile.type !== 'application/pdf' && !pickedFile.name.toLowerCase().endsWith('.pdf')) {
+            showError('Please select a valid PDF file.');
+            return;
+          }
+          launchDirectSelfSign(pickedFile);
+        }
+        try { document.body.removeChild(tempInput); } catch (err) {}
+      });
+      tempInput.click();
     }
   });
 }

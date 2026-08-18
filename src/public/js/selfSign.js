@@ -17,9 +17,11 @@
   const selfSignErrorBox = document.getElementById('selfSignErrorBox');
   const toast = document.getElementById('toast');
 
-  // Success Modal
+  // Modals
   const downloadSuccessModal = document.getElementById('downloadSuccessModal');
   const btnCloseSuccessModal = document.getElementById('btnCloseSuccessModal');
+  const sessionTimeoutModal = document.getElementById('sessionTimeoutModal');
+  const btnRestartSelfSign = document.getElementById('btnRestartSelfSign');
 
   // Zoom HUD Elements
   const btnZoomIn = document.getElementById('btnZoomIn');
@@ -42,12 +44,36 @@
   let pageWrappers = [];
   let sigPad = null;
   let currentPlacement = null;
-  let placedSignatures = []; // Array of locked signatures: { id, page, xRatio, yRatio, widthRatio, heightRatio, signatureDataUrl, signerName, signerTitle, showName }
+  let placedSignatures = []; // Array of locked signatures
 
   let baseScale = 1.0;
   let currentZoom = 1.0;
   const dpr = Math.max(window.devicePixelRatio || 1, 2);
   const minRenderScale = 2.5;
+
+  // Session Inactivity & Auto-Purge Management (30 Minutes TTL)
+  const SESSION_TTL_MS = 30 * 60 * 1000;
+  let inactivityTimeoutId = null;
+
+  function resetInactivityTracker() {
+    if (inactivityTimeoutId) clearTimeout(inactivityTimeoutId);
+    inactivityTimeoutId = setTimeout(() => {
+      triggerSessionTimeout();
+    }, SESSION_TTL_MS);
+  }
+
+  function triggerSessionTimeout() {
+    purgeStoredPdfFromIndexedDB();
+    if (sessionTimeoutModal) {
+      sessionTimeoutModal.classList.add('active');
+    }
+    if (signerActionBar) signerActionBar.style.display = 'none';
+    if (zoomHud) zoomHud.style.display = 'none';
+  }
+
+  ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(evt => {
+    window.addEventListener(evt, resetInactivityTracker, { passive: true });
+  });
 
   function showToast(message, duration = 3000) {
     if (!toast) return;
@@ -89,24 +115,44 @@
           const getReq = store.get('active_pdf');
           getReq.onsuccess = () => {
             const data = getReq.result;
-            if (data && data.file && (Date.now() - (data.timestamp || 0)) < 2 * 60 * 60 * 1000) {
-              resolve(data);
+            if (data && data.file) {
+              const age = Date.now() - (data.timestamp || 0);
+              if (age < SESSION_TTL_MS) {
+                resolve({ valid: true, data });
+              } else {
+                resolve({ valid: false, expired: true });
+              }
             } else {
-              resolve(null);
+              resolve({ valid: false, expired: false });
             }
           };
-          getReq.onerror = () => resolve(null);
+          getReq.onerror = () => resolve({ valid: false, expired: false });
         };
-        req.onerror = () => resolve(null);
+        req.onerror = () => resolve({ valid: false, expired: false });
       } catch (err) {
-        resolve(null);
+        resolve({ valid: false, expired: false });
       }
     });
+  }
+
+  function purgeStoredPdfFromIndexedDB() {
+    try {
+      const req = indexedDB.open('QuickSignSelfSignDB', 1);
+      req.onsuccess = (e) => {
+        const db = e.target.result;
+        if (db.objectStoreNames.contains('files')) {
+          const tx = db.transaction('files', 'readwrite');
+          const store = tx.objectStore('files');
+          store.delete('active_pdf');
+        }
+      };
+    } catch (e) {}
   }
 
   async function loadPdfDocument(fileOrBuffer, filename = 'document.pdf', title = null) {
     try {
       clearSelfSignError();
+      if (sessionTimeoutModal) sessionTimeoutModal.classList.remove('active');
       if (initialUploadState) initialUploadState.style.display = 'none';
       if (loadingIndicator) loadingIndicator.style.display = 'block';
 
@@ -141,7 +187,8 @@
 
       await renderDocumentPages();
       initSignaturePad();
-      showToast('Document loaded! Click "Add Signature" to place your signature.');
+      resetInactivityTracker();
+      showToast('Document ready! Click "Add Signature" to begin.');
     } catch (err) {
       console.error('Failed to load PDF:', err);
       if (loadingIndicator) loadingIndicator.style.display = 'none';
@@ -271,8 +318,8 @@
   }
 
   function initSignaturePad() {
-    if (!sigPad && typeof SignaturePadModal !== 'undefined') {
-      sigPad = new SignaturePadModal();
+    if (!sigPad && typeof SignaturePadController !== 'undefined') {
+      sigPad = new SignaturePadController();
     }
   }
 
@@ -691,6 +738,9 @@
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 10000);
 
+        // Clear in-memory storage upon successful download
+        purgeStoredPdfFromIndexedDB();
+
         // Show Success Modal
         if (downloadSuccessModal) {
           downloadSuccessModal.classList.add('active');
@@ -708,6 +758,14 @@
   if (btnCloseSuccessModal && downloadSuccessModal) {
     btnCloseSuccessModal.addEventListener('click', () => {
       downloadSuccessModal.classList.remove('active');
+    });
+  }
+
+  // Restart after Session Timeout
+  if (btnRestartSelfSign) {
+    btnRestartSelfSign.addEventListener('click', () => {
+      if (sessionTimeoutModal) sessionTimeoutModal.classList.remove('active');
+      if (selfSignFileInput) selfSignFileInput.click();
     });
   }
 
@@ -743,7 +801,10 @@
   }
 
   if (btnChangePdf && selfSignFileInput) {
-    btnChangePdf.addEventListener('click', () => selfSignFileInput.click());
+    btnChangePdf.addEventListener('click', () => {
+      purgeStoredPdfFromIndexedDB();
+      selfSignFileInput.click();
+    });
   }
 
   function handleDirectFileSelected(file) {
@@ -760,10 +821,14 @@
 
   // Initial load check from IndexedDB
   async function init() {
-    const stored = await getStoredPdfFromIndexedDB();
-    if (stored && stored.file) {
-      loadPdfDocument(stored.file, stored.filename, stored.title);
+    const result = await getStoredPdfFromIndexedDB();
+    if (result.valid && result.data && result.data.file) {
+      loadPdfDocument(result.data.file, result.data.filename, result.data.title);
+    } else if (result.expired) {
+      if (loadingIndicator) loadingIndicator.style.display = 'none';
+      triggerSessionTimeout();
     } else {
+      if (loadingIndicator) loadingIndicator.style.display = 'none';
       if (initialUploadState) initialUploadState.style.display = 'block';
     }
   }
