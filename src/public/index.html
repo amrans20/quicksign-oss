@@ -4,17 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>QuickSignPDF - Easy Multi-Party Parallel PDF Signing</title>
-  <link rel="stylesheet" href="/css/style.css?v=1.0.10">
+  <link rel="stylesheet" href="/css/style.css?v=1.1.0">
   <!-- Load PDF.js for instant client-side page detection before upload -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
 </head>
 <body>
 
+  <!-- Background Ambient Glows -->
+  <div class="ambient-glow glow-top-left"></div>
+  <div class="ambient-glow glow-top-right"></div>
+
+  <!-- Top App Navigation -->
   <header class="app-header">
     <a href="/" class="brand">
       <div class="brand-icon">✍️</div>
-      <span>QuickSign<span style="color: var(--primary); font-weight: 800;">PDF</span></span>
+      <span class="brand-name">QuickSign<span class="brand-pdf">PDF</span></span>
     </a>
 
     <div class="nav-actions" id="navActions">
@@ -46,127 +51,375 @@
   </header>
 
   <main class="main-container">
-    <section class="hero">
-      <h1 class="hero-title">Sign PDFs in Parallel, Not in Series.</h1>
-      <p class="hero-subtitle">Upload any multi-page PDF, share a single link, and allow everyone to jump straight to the signature page and sign simultaneously.</p>
+    
+    <!-- Hero Section: Split 2-Column Grid -->
+    <section class="hero-section">
+      
+      <!-- Left Column: Copy, Highlights & Quota Status -->
+      <div class="hero-left">
+        <div class="pill-tagline">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+          </svg>
+          <span>Built for Teams. Designed for Speed.</span>
+        </div>
+
+        <h1 class="hero-headline">
+          Sign PDFs in <span class="word-highlight">Parallel,<svg class="swoosh-vector" viewBox="0 0 140 14" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 10C45 3 95 3 137 11" stroke="#2563EB" stroke-width="4.5" stroke-linecap="round"/></svg></span><br>
+          Not in Series.
+        </h1>
+
+        <p class="hero-lead">
+          Upload any multi-page PDF, share a single link, and allow everyone to jump straight to the signature page and sign simultaneously.
+        </p>
+
+        <!-- Feature Highlight Mini-Cards (Flat non-button affordance) -->
+        <div class="mini-features-row">
+          <div class="mini-feature-card">
+            <div class="mini-icon-circle blue">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+              </svg>
+            </div>
+            <div class="mini-text">
+              <strong>Parallel Signing</strong>
+              <span>Multiple signers, one link</span>
+            </div>
+          </div>
+
+          <div class="mini-feature-card">
+            <div class="mini-icon-circle purple">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+              </svg>
+            </div>
+            <div class="mini-text">
+              <strong>Lightning Fast</strong>
+              <span>No queues. No delays.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quota / Upgrade Banner for Logged in user -->
+        <div class="user-quota-banner" id="quotaBanner" style="display: none;">
+          <div class="banner-left">
+            <span class="badge-pro-crown" id="quotaBannerText">✨ 1 Free Starter Document Room Available</span>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btnBannerUpgrade" style="display: none; padding: 0.2rem 0.6rem; font-size: 0.75rem;">Redeem License Key</button>
+        </div>
+      </div>
+
+      <!-- Right Column: Illustrated Product Showcase (Neumorphic Glass Tablet) -->
+      <div class="hero-right">
+        <div class="showcase-tablet-container">
+          <div class="showcase-glass-tablet">
+            
+            <!-- Document Left Sidebar: Page Thumbnails -->
+            <div class="tablet-doc-pages">
+              <div class="page-thumb-item">
+                <span class="thumb-num">16</span>
+                <div class="thumb-lines"><div class="tl"></div><div class="tl"></div><div class="tl w-60"></div></div>
+              </div>
+              <div class="page-thumb-item">
+                <span class="thumb-num">17</span>
+                <div class="thumb-lines"><div class="tl"></div><div class="tl"></div><div class="tl w-40"></div></div>
+              </div>
+              <div class="page-thumb-item current">
+                <span class="thumb-num active">18</span>
+                <div class="thumb-lines"><div class="tl active"></div><div class="tl active"></div><div class="tl active w-50"></div></div>
+              </div>
+              <div class="page-thumb-item">
+                <span class="thumb-num">19</span>
+                <div class="thumb-lines"><div class="tl"></div><div class="tl"></div><div class="tl w-60"></div></div>
+              </div>
+              <div class="page-thumb-item">
+                <span class="thumb-num">20</span>
+                <div class="thumb-lines"><div class="tl"></div><div class="tl"></div></div>
+              </div>
+              <div class="page-thumb-dots">...</div>
+            </div>
+
+            <!-- Main Document Area -->
+            <div class="tablet-doc-body">
+              <div class="doc-title-bar">
+                <strong>Contract Agreement</strong>
+                <span>Page 18 of 25</span>
+              </div>
+
+              <div class="doc-content-skeleton">
+                <div class="doc-line w-95"></div>
+                <div class="doc-line w-85"></div>
+                <div class="doc-line w-90"></div>
+                <div class="doc-line w-55"></div>
+              </div>
+
+              <!-- Stamped Signature Box -->
+              <div class="doc-sig-stamp-box">
+                <div class="signature-cursive">John Doe</div>
+                <div class="sig-verified-check">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="3">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            <!-- SVG Dotted Curve Connectors -->
+            <svg class="connector-curves-layer" viewBox="0 0 380 235" preserveAspectRatio="none">
+              <path d="M 290 62 C 245 62, 210 148, 172 152" stroke="#3B82F6" stroke-width="1.8" stroke-dasharray="4 4" fill="none"/>
+              <path d="M 290 110 C 240 110, 205 150, 172 152" stroke="#3B82F6" stroke-width="1.8" stroke-dasharray="4 4" fill="none"/>
+              <path d="M 290 158 C 245 158, 205 154, 172 152" stroke="#3B82F6" stroke-width="1.8" stroke-dasharray="4 4" fill="none"/>
+              <polygon points="170,152 177,148 177,156" fill="#2563EB"/>
+            </svg>
+
+            <!-- Floating Signers Stack -->
+            <div class="floating-signers-stack">
+              
+              <div class="signer-pill-card">
+                <div class="signer-badge bg-blue">JD</div>
+                <div class="signer-meta">
+                  <div class="name">John Doe</div>
+                  <div class="status">Signed just now</div>
+                </div>
+                <div class="check-circle">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="3">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                </div>
+              </div>
+
+              <div class="signer-pill-card">
+                <div class="signer-badge bg-purple">AS</div>
+                <div class="signer-meta">
+                  <div class="name">Alice Smith</div>
+                  <div class="status">Signed just now</div>
+                </div>
+                <div class="check-circle">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="3">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                </div>
+              </div>
+
+              <div class="signer-pill-card">
+                <div class="signer-badge bg-green">MR</div>
+                <div class="signer-meta">
+                  <div class="name">Mike Ross</div>
+                  <div class="status">Signed just now</div>
+                </div>
+                <div class="check-circle">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="3">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+      </div>
+
     </section>
 
-    <!-- Quota / Upgrade Banner for Logged in user -->
-    <div class="quota-banner" id="quotaBanner" style="display: none;">
-      <div id="quotaBannerText">✨ 1 Free Starter Document Room Available</div>
-      <button type="button" class="btn btn-primary btn-sm" id="btnBannerUpgrade" style="display: none;">Redeem License Key</button>
-    </div>
+    <!-- Dual-Action Hub Card (Split with "OR" Divider) -->
+    <section class="action-hub-section">
+      <div class="action-hub-card">
+        
+        <!-- Left Column: Multi-Party / Team Room Creation Form -->
+        <div class="action-col-primary">
+          <form id="uploadForm" novalidate>
+            <div class="dropzone" id="dropzone">
+              <input type="file" id="pdfInput" accept="application/pdf">
+              <div class="dropzone-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+              </div>
+              <div class="dropzone-title">Drop your PDF document here</div>
+              <div class="dropzone-hint">Supports multi-page contracts, attendance sheets, and forms (up to 50MB)</div>
+            </div>
 
-    <div class="card">
-      <form id="uploadForm" novalidate>
-        <div class="dropzone" id="dropzone">
-          <input type="file" id="pdfInput" accept="application/pdf">
-          <div class="dropzone-icon">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <div class="file-preview" id="filePreview">
+              <div class="file-info">
+                <span class="file-icon">📄</span>
+                <div>
+                  <div class="file-name" id="previewFilename">filename.pdf</div>
+                  <div class="file-size" id="previewDetails">Detecting pages...</div>
+                </div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnChangeFile">Change</button>
+            </div>
+
+            <div class="form-group" id="settingsGroup" style="display: none;">
+              <label class="form-label" for="docTitle">Document Title (Optional)</label>
+              <input type="text" class="form-input" id="docTitle" placeholder="e.g. Q3 Vendor Service Agreement">
+            </div>
+
+            <div class="form-group" id="targetPageGroup" style="display: none;">
+              <label class="form-label" for="targetPage">Designated Signature Page (Optional)</label>
+              <div style="display: flex; gap: 0.75rem; align-items: center;">
+                <input type="number" class="form-input" id="targetPage" min="1" placeholder="e.g. 12" style="max-width: 140px;">
+                <span class="form-hint" id="pageHintText">Total pages: -</span>
+              </div>
+              <div class="form-hint">Leave blank to start at Page 1, or enter a page number for signers to jump directly to.</div>
+            </div>
+
+            <!-- Sequential Signing & Step-by-Step Email Notification Toggle -->
+            <div class="form-group" id="sequentialGroup" style="display: none; margin-top: 1rem;">
+              <div class="sequential-toggle-box" style="background: white; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.65rem 0.75rem;">
+                <label style="display: flex; align-items: flex-start; gap: 0.6rem; cursor: pointer; user-select: none; margin-bottom: 0;">
+                  <input type="checkbox" id="chkSequential" style="width: 16px; height: 16px; margin-top: 2px; accent-color: var(--primary); cursor: pointer;">
+                  <div>
+                    <div style="font-weight: 700; font-size: 0.85rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem;">
+                      <span>🔀 Require Sequential Turn Routing</span>
+                    </div>
+                    <div style="font-size: 0.74rem; color: var(--text-secondary); margin-top: 0.15rem; line-height: 1.35;">
+                      Invite signers step-by-step with automated transactional email cascade.
+                    </div>
+                  </div>
+                </label>
+              </div>
+
+              <!-- Dynamic Signer Roster Builder -->
+              <div id="signerRosterContainer" style="display: none; margin-top: 0.75rem; background: white; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.75rem;" class="signer-roster-box">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                  <div style="font-weight: 700; font-size: 0.82rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem;">
+                    <span>📋 Signer Sequence</span>
+                    <span class="signer-counter-pill" id="signerCountBadge">3 / 10 Signers</span>
+                  </div>
+                </div>
+
+                <div id="signerRowsList" style="display: flex; flex-direction: column; gap: 0.5rem;">
+                  <!-- Rendered dynamically by host.js -->
+                </div>
+
+                <div style="margin-top: 0.65rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnAddSignerRow" style="font-weight: 600; font-size: 0.75rem;">
+                    <span>+ Add Another Signer</span>
+                  </button>
+                  <span style="font-size: 0.72rem; color: var(--text-muted);" id="signerLimitHint">Free accounts support up to 10 signers</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Upload Progress Indicator -->
+            <div class="progress-container" id="uploadProgressContainer">
+              <div class="progress-status">
+                <span id="progressStatusText">Uploading document...</span>
+                <span id="progressPercentage">0%</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="progressBarFill"></div>
+              </div>
+            </div>
+
+            <!-- Visible Error Banner -->
+            <div class="error-banner" id="uploadErrorBox"></div>
+
+            <button type="submit" class="btn btn-primary btn-block btn-create-room-primary" id="btnSubmit" disabled>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+              </svg>
+              <span id="btnSubmitText">Create Signing Room</span>
+              <span id="btnSubmitArrow">&rarr;</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Center "OR" Divider -->
+        <div class="action-divider-column">
+          <div class="divider-line-segment"></div>
+          <div class="divider-or-badge">OR</div>
+          <div class="divider-line-segment"></div>
+        </div>
+
+        <!-- Right Column: Direct Self-Sign & Download -->
+        <div class="action-col-secondary">
+          <div class="self-sign-icon-bubble">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2.3">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-              <polyline points="17 8 12 3 7 8"></polyline>
-              <line x1="12" y1="3" x2="12" y2="15"></line>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
             </svg>
           </div>
-          <div class="dropzone-title">Drop your PDF document here</div>
-          <div class="dropzone-hint">Supports multi-page contracts, attendance sheets, and forms (up to 50MB)</div>
-        </div>
 
-        <div class="file-preview" id="filePreview">
-          <div class="file-info">
-            <span class="file-icon">📄</span>
-            <div>
-              <div class="file-name" id="previewFilename">filename.pdf</div>
-              <div class="file-size" id="previewDetails">Detecting pages...</div>
-            </div>
-          </div>
-          <button type="button" class="btn btn-secondary btn-sm" id="btnChangeFile">Change</button>
-        </div>
-
-        <div class="form-group" id="settingsGroup" style="display: none;">
-          <label class="form-label" for="docTitle">Document Title (Optional)</label>
-          <input type="text" class="form-input" id="docTitle" placeholder="e.g. Q3 Vendor Service Agreement">
-        </div>
-
-        <div class="form-group" id="targetPageGroup" style="display: none;">
-          <label class="form-label" for="targetPage">Designated Signature Page (Optional)</label>
-          <div style="display: flex; gap: 0.75rem; align-items: center;">
-            <input type="number" class="form-input" id="targetPage" min="1" placeholder="e.g. 12" style="max-width: 140px;">
-            <span class="form-hint" id="pageHintText">Total pages: -</span>
-          </div>
-          <div class="form-hint">Leave blank to start at Page 1, or enter a page number for signers to jump directly to.</div>
-        </div>
-
-        <!-- Sequential Signing & Step-by-Step Email Notification Toggle -->
-        <div class="form-group" id="sequentialGroup" style="display: none; margin-top: 1.25rem;">
-          <div class="sequential-toggle-box">
-            <label style="display: flex; align-items: flex-start; gap: 0.75rem; cursor: pointer; user-select: none; margin-bottom: 0;">
-              <input type="checkbox" id="chkSequential" style="width: 18px; height: 18px; margin-top: 2px; accent-color: var(--primary); cursor: pointer;">
-              <div>
-                <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem;">
-                  <span>🔀 Require Sequential Signing &amp; Email Notifications</span>
-                </div>
-                <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.25rem; line-height: 1.45;">
-                  Signers will be invited step-by-step. Each person receives an email with their private signing link only after the previous person has signed.
-                </div>
-              </div>
-            </label>
+          <div class="self-sign-info-block">
+            <h3 class="self-sign-heading">Direct Self-Sign &amp; Download</h3>
+            <p class="self-sign-body">
+              Just need your own signature?<br>
+              Sign &amp; download without creating a room.
+            </p>
           </div>
 
-          <!-- Dynamic Signer Roster Builder -->
-          <div id="signerRosterContainer" style="display: none; margin-top: 0.85rem;" class="signer-roster-box">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
-              <div style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
-                <span>📋 Signer Sequence</span>
-                <span class="signer-counter-pill" id="signerCountBadge">3 / 10 Signers</span>
-              </div>
-            </div>
-
-            <div id="signerRowsList" style="display: flex; flex-direction: column; gap: 0.65rem;">
-              <!-- Rendered dynamically by host.js -->
-            </div>
-
-            <div style="margin-top: 0.85rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-              <button type="button" class="btn btn-secondary btn-sm" id="btnAddSignerRow" style="font-weight: 600;">
-                <span>+ Add Another Signer</span>
-              </button>
-              <span style="font-size: 0.75rem; color: var(--text-muted);" id="signerLimitHint">Free accounts support up to 10 signers</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Upload Progress Indicator -->
-        <div class="progress-container" id="uploadProgressContainer">
-          <div class="progress-status">
-            <span id="progressStatusText">Uploading document...</span>
-            <span id="progressPercentage">0%</span>
-          </div>
-          <div class="progress-track">
-            <div class="progress-fill" id="progressBarFill"></div>
-          </div>
-        </div>
-
-        <!-- Visible Error Banner -->
-        <div class="error-banner" id="uploadErrorBox"></div>
-
-        <div class="form-group" style="margin-top: 1.5rem;">
-          <button type="submit" class="btn btn-primary btn-block" id="btnSubmit" disabled>
-            <span id="btnSubmitText">Create Signing Room</span>
-            <span id="btnSubmitArrow">&rarr;</span>
-          </button>
-          
-          <button type="button" class="btn btn-secondary btn-block" id="btnDirectSelfSign" style="margin-top: 0.75rem; padding: 0.85rem; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; text-align: center;">
-            <span>⚡ Direct Self-Sign &amp; Download</span>
-            <span class="btn-subtext" style="font-size: 0.75rem; font-weight: 500; opacity: 0.85;">
-              Just need your own signature? Sign &amp; download instantly without creating a room.
-            </span>
+          <button type="button" class="btn-self-sign-outline" id="btnDirectSelfSign">
+            <span>Self Sign Now</span>
           </button>
         </div>
-      </form>
-    </div>
+
+      </div>
+    </section>
+
+    <!-- Bottom Feature Trust Bar (3-Column Horizontal Card) -->
+    <section class="trust-bar-section">
+      <div class="trust-features-card">
+        
+        <div class="trust-column">
+          <div class="trust-icon-box bg-blue-tint">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+              <polyline points="10 9 9 9 8 9"></polyline>
+            </svg>
+          </div>
+          <div class="trust-details">
+            <h4>Multi-Page Support</h4>
+            <p>Works with 10–100+ page PDFs seamlessly.</p>
+          </div>
+        </div>
+
+        <div class="trust-col-separator"></div>
+
+        <div class="trust-column">
+          <div class="trust-icon-box bg-green-tint">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+            </svg>
+          </div>
+          <div class="trust-details">
+            <h4>One Link for All</h4>
+            <p>Share once, everyone accesses the right page.</p>
+          </div>
+        </div>
+
+        <div class="trust-col-separator"></div>
+
+        <div class="trust-column">
+          <div class="trust-icon-box bg-purple-tint">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="2">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+          </div>
+          <div class="trust-details">
+            <h4>Real-Time Visibility</h4>
+            <p>Track signing activity as it happens.</p>
+          </div>
+        </div>
+
+      </div>
+    </section>
 
     <!-- My Document Rooms Section -->
-    <div class="card" id="myRoomsCard" style="display: none;">
+    <div class="card" id="myRoomsCard" style="display: none; margin-top: 1rem;">
       <div class="card-title">
         <span>📁 My Document Rooms</span>
         <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshRooms">🔄 Refresh</button>
@@ -177,10 +430,10 @@
     </div>
     
     <!-- Footer -->
-    <footer style="margin-top: 3rem; padding: 1.5rem 0; text-align: center; border-top: 1px solid var(--border); font-size: 0.825rem; color: var(--text-secondary); display: flex; flex-direction: column; align-items: center; gap: 0.4rem;">
-      <div style="font-weight: 600; color: var(--text-primary);">QuickSignPDF • Zero-Friction Multi-Party PDF Signing</div>
-      <div>
-        Questions or custom team licensing? <a href="mailto:support@example.com?subject=QuickSignPDF%20Inquiry" style="color: var(--primary); text-decoration: none; font-weight: 600;">support@example.com</a>
+    <footer class="site-footer">
+      <div class="footer-headline">QuickSignPDF • Zero-Friction Multi-Party PDF Signing</div>
+      <div class="footer-subline">
+        Questions or custom team licensing? <a href="mailto:support@example.com?subject=QuickSignPDF%20Inquiry">support@example.com</a>
       </div>
     </footer>
   </main>
@@ -415,6 +668,6 @@
     <span class="qs-whatsapp-tooltip">Chat with us</span>
   </a>
 
-  <script src="/js/host.js?v=1.0.10"></script>
+  <script src="/js/host.js?v=1.1.0"></script>
 </body>
 </html>
