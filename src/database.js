@@ -212,7 +212,9 @@ export const RoomModel = {
   getByHostUserId(userId) {
     const stmt = db.prepare(`
       SELECT r.*, 
-        (SELECT COUNT(*) FROM signatures s WHERE s.room_id = r.id) as signature_count
+        (SELECT COUNT(*) FROM signatures s WHERE s.room_id = r.id) as signature_count,
+        (SELECT COUNT(*) FROM room_signers rs WHERE rs.room_id = r.id) as total_signers,
+        (SELECT COUNT(*) FROM room_signers rs WHERE rs.room_id = r.id AND rs.status = 'signed') as signed_signers_count
       FROM rooms r 
       WHERE r.host_user_id = ? 
       ORDER BY r.created_at DESC

@@ -58,20 +58,27 @@ test('Browser Test 1: Host Landing Page Loads with Assets & Meta', async () => {
   assert.ok(!html.includes('3-Slot Permanent Cloud Sync'), 'Must remove 3-Slot Permanent Cloud Sync');
   assert.ok(!html.includes('Zero OTP Gate on Rooms'), 'Must remove Zero OTP Gate on Rooms');
   assert.ok(html.includes('btnBuyProMailto'), 'Must have smart mailto button');
-  assert.ok(html.includes('/css/style.css?v=1.1.0'), 'Must include versioned style.css query parameter');
-  assert.ok(html.includes('/js/host.js?v=1.1.0'), 'Must include versioned host.js query parameter');
+  assert.ok(html.includes('/css/style.css?v=1.1.1'), 'Must include versioned style.css query parameter');
+  assert.ok(html.includes('/js/host.js?v=1.1.1'), 'Must include versioned host.js query parameter');
+
+  // Verify v1.1.1 layout and DOM components
+  assert.ok(html.includes('id="roomsSearchInput"'), 'Must have rooms real-time search input');
+  assert.ok(html.includes('id="btnRefreshRooms"'), 'Must have refresh rooms button');
+  assert.ok(html.includes('rooms-dashboard-card'), 'Must have modern rooms dashboard card');
+  assert.ok(html.includes('rooms-icon-squircle'), 'Must have squircle folder icon in dashboard');
+  assert.ok(html.includes('footer-copyright'), 'Must have footer copyright notice');
+  assert.ok(html.indexOf('rooms-dashboard-card') < html.indexOf('trust-bar-section'), 'Rooms dashboard must be above trust bar');
+  assert.ok(html.indexOf('trust-bar-section') < html.indexOf('site-footer'), 'Trust bar must be directly above site footer');
 
   // Verify CSS stylesheet link loads 200 OK
   const cssRes = await fetch(`${baseUrl}/css/style.css`);
   assert.equal(cssRes.status, 200);
   const css = await cssRes.text();
   assert.ok(css.includes('--primary'), 'Design system CSS variables loaded');
-  assert.ok(css.includes('.progress-container'), 'Progress bar styles loaded');
-  assert.ok(css.includes('.pricing-card-container'), 'Pricing card styles loaded');
-  assert.ok(css.includes('.pricing-nav-btn'), 'Pricing nav button styles loaded');
-  assert.ok(css.includes('.roster-table'), 'Roster table styles loaded');
-  assert.ok(css.includes('.doc-meta-bar'), 'Doc meta chips styles loaded');
-  assert.ok(css.includes('.support-badge'), 'Support badge styles loaded');
+  assert.ok(css.includes('.rooms-dashboard-card'), 'Rooms dashboard card styles loaded');
+  assert.ok(css.includes('.more-dropdown-menu'), 'More dropdown menu styles loaded');
+  assert.ok(css.includes('.pdf-doc-badge'), 'PDF doc badge styles loaded');
+  assert.ok(css.includes('.site-footer'), 'Site footer styles loaded');
 });
 
 test('Browser Test 2: Host Uploads 15-Page PDF & Sets Target Page 12', async () => {

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>QuickSignPDF - Easy Multi-Party Parallel PDF Signing</title>
-  <link rel="stylesheet" href="/css/style.css?v=1.1.0">
+  <link rel="stylesheet" href="/css/style.css?v=1.1.1">
   <!-- Load PDF.js for instant client-side page detection before upload -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
@@ -365,7 +365,49 @@
       </div>
     </section>
 
-    <!-- Bottom Feature Trust Bar (3-Column Horizontal Card) -->
+    <!-- My Document Rooms Section (Modern v1.1.1 Dashboard) -->
+    <section class="rooms-dashboard-card" id="myRoomsCard" style="display: none;">
+      <div class="rooms-header-row">
+        <div class="rooms-title-group">
+          <div class="rooms-icon-squircle">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </div>
+          <div>
+            <h2 class="rooms-heading">My Document Rooms</h2>
+            <p class="rooms-subheading">Manage and track all your signing rooms in one place.</p>
+          </div>
+        </div>
+
+        <div class="rooms-header-controls">
+          <div class="search-input-wrapper">
+            <span class="search-icon-inside">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+            </span>
+            <input type="text" class="rooms-search-input" id="roomsSearchInput" placeholder="Search rooms...">
+          </div>
+
+          <button type="button" class="btn-refresh-rooms" id="btnRefreshRooms">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="rooms-list-container" id="myRoomsList">
+        <p style="color: var(--text-muted); font-size: 0.9rem; text-align: center; padding: 1.5rem 0;">Loading your rooms...</p>
+      </div>
+    </section>
+
+    <!-- Bottom Feature Trust Bar (3-Column Horizontal Card, Placed ABOVE Footer) -->
     <section class="trust-bar-section">
       <div class="trust-features-card">
         
@@ -417,23 +459,15 @@
 
       </div>
     </section>
-
-    <!-- My Document Rooms Section -->
-    <div class="card" id="myRoomsCard" style="display: none; margin-top: 1rem;">
-      <div class="card-title">
-        <span>📁 My Document Rooms</span>
-        <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshRooms">🔄 Refresh</button>
-      </div>
-      <div class="room-list" id="myRoomsList">
-        <p style="color: var(--text-muted); font-size: 0.9rem; text-align: center; padding: 1.5rem 0;">Loading your rooms...</p>
-      </div>
-    </div>
     
-    <!-- Footer -->
+    <!-- Footer (Center-Aligned) -->
     <footer class="site-footer">
       <div class="footer-headline">QuickSignPDF • Zero-Friction Multi-Party PDF Signing</div>
       <div class="footer-subline">
         Questions or custom team licensing? <a href="mailto:support@example.com?subject=QuickSignPDF%20Inquiry">support@example.com</a>
+      </div>
+      <div class="footer-copyright">
+        &copy; 2026 QuickSignPDF. All rights reserved.
       </div>
     </footer>
   </main>
@@ -668,6 +702,6 @@
     <span class="qs-whatsapp-tooltip">Chat with us</span>
   </a>
 
-  <script src="/js/host.js?v=1.1.0"></script>
+  <script src="/js/host.js?v=1.1.1"></script>
 </body>
 </html>

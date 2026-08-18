@@ -97,6 +97,7 @@ const btnConfirmRoomOtp = document.getElementById('btnConfirmRoomOtp');
 const myRoomsCard = document.getElementById('myRoomsCard');
 const myRoomsList = document.getElementById('myRoomsList');
 const btnRefreshRooms = document.getElementById('btnRefreshRooms');
+const roomsSearchInput = document.getElementById('roomsSearchInput');
 
 // Sequential Signing Roster Elements
 const sequentialGroup = document.getElementById('sequentialGroup');
@@ -557,8 +558,89 @@ chkOtpEnabled.addEventListener('change', async () => {
 });
 
 // ==========================================
-// My Document Rooms Dashboard & Deletion
+// My Document Rooms Dashboard & Deletion (v1.1.1)
 // ==========================================
+
+function formatRoomDate(isoString) {
+  if (!isoString) return '';
+  try {
+    const d = new Date(isoString);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const day = d.getDate();
+    const month = months[d.getMonth()];
+    const year = d.getFullYear();
+    const hours = String(d.getHours()).padStart(2, '0');
+    const minutes = String(d.getMinutes()).padStart(2, '0');
+    return `Created ${day} ${month} ${year}, ${hours}:${minutes}`;
+  } catch (e) {
+    return '';
+  }
+}
+
+function applyRoomsFilter(query) {
+  const q = (query || '').toLowerCase().trim();
+  const items = myRoomsList.querySelectorAll('.room-card-item');
+  let visibleCount = 0;
+
+  items.forEach(item => {
+    const title = (item.getAttribute('data-title') || '').toLowerCase();
+    if (!q || title.includes(q)) {
+      item.style.display = 'flex';
+      visibleCount++;
+    } else {
+      item.style.display = 'none';
+    }
+  });
+
+  const existingNoMatch = document.getElementById('noRoomsMatchMessage');
+  if (visibleCount === 0 && items.length > 0) {
+    if (!existingNoMatch) {
+      const msg = document.createElement('div');
+      msg.id = 'noRoomsMatchMessage';
+      msg.style.textAlign = 'center';
+      msg.style.padding = '2rem 1rem';
+      msg.style.color = 'var(--text-secondary)';
+      msg.innerHTML = `<div>🔍 No document rooms matching "<strong>${escapeHtml(q)}</strong>"</div>`;
+      myRoomsList.appendChild(msg);
+    } else {
+      existingNoMatch.style.display = 'block';
+      existingNoMatch.innerHTML = `<div>🔍 No document rooms matching "<strong>${escapeHtml(q)}</strong>"</div>`;
+    }
+  } else if (existingNoMatch) {
+    existingNoMatch.style.display = 'none';
+  }
+}
+
+if (roomsSearchInput) {
+  roomsSearchInput.addEventListener('input', (e) => {
+    applyRoomsFilter(e.target.value);
+  });
+}
+
+window.toggleMoreOptionsDropdown = function(button) {
+  const wrapper = button.closest('.more-options-wrapper');
+  const card = button.closest('.room-card-item');
+  const menu = wrapper ? wrapper.querySelector('.more-dropdown-menu') : null;
+  if (!menu) return;
+
+  const isCurrentlyOpen = menu.classList.contains('show');
+  
+  // Close all other dropdowns & reset card z-index elevations
+  document.querySelectorAll('.more-dropdown-menu').forEach(m => m.classList.remove('show'));
+  document.querySelectorAll('.room-card-item').forEach(c => c.classList.remove('dropdown-active'));
+  
+  if (!isCurrentlyOpen) {
+    menu.classList.add('show');
+    if (card) card.classList.add('dropdown-active');
+  }
+};
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.more-options-wrapper')) {
+    document.querySelectorAll('.more-dropdown-menu').forEach(m => m.classList.remove('show'));
+    document.querySelectorAll('.room-card-item').forEach(c => c.classList.remove('dropdown-active'));
+  }
+});
 
 async function loadMyRooms() {
   if (!currentUser) return;
@@ -570,9 +652,9 @@ async function loadMyRooms() {
 
     if (!res.ok || !data.success || data.rooms.length === 0) {
       myRoomsList.innerHTML = `
-        <div style="text-align: center; padding: 2rem 1rem; color: var(--text-secondary);">
+        <div style="text-align: center; padding: 2.5rem 1rem; color: var(--text-secondary);">
           <div style="font-size: 2rem; margin-bottom: 0.5rem;">📄</div>
-          <div style="font-weight: 600;">No documents uploaded yet</div>
+          <div style="font-weight: 700; font-size: 1rem; color: var(--text-primary);">No signing rooms created yet</div>
           <div style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem;">Drop a multi-page PDF above to invite signers.</div>
         </div>
       `;
@@ -580,51 +662,199 @@ async function loadMyRooms() {
     }
 
     myRoomsList.innerHTML = data.rooms.map(room => {
-      const statusHtml = room.isFinalized
-        ? '<span class="status-chip" style="background: var(--success-light); color: var(--success);">🟢 Sealed & Ready</span>'
-        : (room.signatureCount > 0
-          ? `<span class="status-chip" style="background: #eff6ff; color: #1d4ed8;">🔵 ${room.signatureCount} Signature(s)</span>`
-          : '<span class="status-chip" style="background: var(--bg-muted); color: var(--text-secondary);">🟡 Draft (0 signed)</span>');
+      const pageInfo = room.targetPage
+        ? `Page ${room.targetPage} of ${room.totalPages}`
+        : (room.totalPages === 1 ? '1 page' : `${room.totalPages} pages`);
+      
+      const createdDateText = formatRoomDate(room.createdAt);
 
-      const downloadBtn = room.isFinalized
-        ? `<a href="${room.downloadUrl}" class="btn btn-success btn-sm" download>📥 Download PDF</a>`
+      let statusBadgeHtml = '';
+      let progressBarHtml = '';
+
+      if (room.isFinalized) {
+        statusBadgeHtml = `
+          <span class="status-badge-pill badge-completed-blue">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            <span>${room.signatureCount} / ${room.signatureCount || 1} signatures</span>
+          </span>
+        `;
+        progressBarHtml = `
+          <div class="room-progress-row">
+            <span class="progress-state-text text-completed">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="9 12 11 14 15 10"></polyline>
+              </svg>
+              <span>Completed</span>
+            </span>
+            <div class="progress-track-bar">
+              <div class="progress-fill-bar fill-green" style="width: 100%;"></div>
+            </div>
+            <span class="progress-percent-val percent-green">100%</span>
+          </div>
+        `;
+      } else if (room.isSequential) {
+        const total = room.totalSigners || 1;
+        const signed = room.signedSignersCount || 0;
+        const pct = Math.min(100, Math.round((signed / total) * 100));
+        statusBadgeHtml = `
+          <span class="status-badge-pill badge-draft-amber">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+            <span>Sequential (${signed} / ${total} signed)</span>
+          </span>
+        `;
+        progressBarHtml = `
+          <div class="room-progress-row">
+            <span class="progress-state-text text-in-progress">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              <span>In Progress</span>
+            </span>
+            <div class="progress-track-bar">
+              <div class="progress-fill-bar fill-blue" style="width: ${pct}%;"></div>
+            </div>
+            <span class="progress-percent-val percent-gray">${pct}%</span>
+          </div>
+        `;
+      } else {
+        // Parallel non-sequential: Clean badge only, no progress bar
+        if (room.signatureCount > 0) {
+          statusBadgeHtml = `
+            <span class="status-badge-pill badge-parallel-blue">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+              </svg>
+              <span>${room.signatureCount} Signature(s) Recorded</span>
+            </span>
+          `;
+        } else {
+          statusBadgeHtml = `
+            <span class="status-badge-pill badge-draft-amber">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              <span>Draft (0 signed)</span>
+            </span>
+          `;
+        }
+      }
+
+      const downloadItemHtml = room.isFinalized
+        ? `<a href="${room.downloadUrl}" class="dropdown-menu-item" download><span>📥 Download PDF</span></a>`
         : '';
 
       return `
-        <div class="room-card" id="card-${room.id}">
-          <div class="room-info">
-            <div class="room-name">${escapeHtml(room.title)}</div>
-            <div class="room-meta">
-              <span>${room.targetPage ? `📄 Page ${room.targetPage} of ${room.totalPages}` : `📄 All ${room.totalPages} pages`}</span>
-              <span>•</span>
-              <span>${statusHtml}</span>
+        <div class="room-card-item" id="card-${room.id}" data-title="${escapeHtml(room.title)} ${escapeHtml(room.originalFilename || '')}">
+          <div class="room-left-layout">
+            <div class="pdf-doc-badge">
+              <div class="pdf-icon-graphic">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                </svg>
+              </div>
+              <span class="pdf-label-tag">PDF</span>
+            </div>
+
+            <div class="room-content-stack">
+              <h3 class="room-item-title">${escapeHtml(room.title)}</h3>
+              
+              <div class="room-meta-strip">
+                <span class="meta-pages-info">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                  </svg>
+                  <span>${pageInfo}</span>
+                </span>
+
+                <span class="meta-bullet">•</span>
+                ${statusBadgeHtml}
+                ${createdDateText ? `<span class="meta-bullet">•</span><span class="meta-date-info">${createdDateText}</span>` : ''}
+              </div>
+
+              ${progressBarHtml}
             </div>
           </div>
-          <div class="room-actions">
-            <button type="button" class="btn btn-secondary btn-sm" onclick="copySignerLink('${room.shareUrl}', this)">📋 Copy Link</button>
-            <a href="${room.manageUrl}" class="btn btn-primary btn-sm">👁️ Manage</a>
-            ${downloadBtn}
-            <button type="button" class="btn btn-danger btn-sm" onclick="confirmDeleteRoom('${room.id}', '${escapeHtml(room.title)}')">🗑️</button>
+
+          <div class="room-actions-cluster">
+            <button type="button" class="btn-copy-link-soft" onclick="copySignerLink('${room.shareUrl}', this)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+              </svg>
+              <span>Copy Link</span>
+            </button>
+
+            <a href="${room.manageUrl}" class="btn-manage-primary">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              </svg>
+              <span>Manage</span>
+            </a>
+
+            <div class="more-options-wrapper">
+              <button type="button" class="btn-more-options" onclick="toggleMoreOptionsDropdown(this)" title="More options">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                  <circle cx="5" cy="12" r="2"></circle>
+                  <circle cx="12" cy="12" r="2"></circle>
+                  <circle cx="19" cy="12" r="2"></circle>
+                </svg>
+              </button>
+              <div class="more-dropdown-menu">
+                ${downloadItemHtml}
+                <button type="button" class="dropdown-menu-item" onclick="copySignerLink('${room.id}', this)">
+                  <span>📋 Copy Room ID</span>
+                </button>
+                <button type="button" class="dropdown-menu-item danger" onclick="confirmDeleteRoom('${room.id}', '${escapeHtml(room.title)}')">
+                  <span>🗑️ Delete Room</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       `;
     }).join('');
+
+    if (roomsSearchInput && roomsSearchInput.value.trim()) {
+      applyRoomsFilter(roomsSearchInput.value.trim());
+    }
   } catch (err) {
     console.error('Failed to load my rooms', err);
-    myRoomsList.innerHTML = '<p style="color: var(--danger); text-align: center;">Failed to load rooms.</p>';
+    myRoomsList.innerHTML = '<p style="color: var(--danger); text-align: center; padding: 1.5rem 0;">Failed to load rooms.</p>';
   }
 }
 
 window.copySignerLink = function(url, btnElement) {
   navigator.clipboard.writeText(url).then(() => {
-    const origText = btnElement.textContent;
-    btnElement.textContent = '✅ Copied!';
-    btnElement.style.background = 'var(--success-light)';
-    btnElement.style.color = 'var(--success)';
+    const origText = btnElement.innerHTML;
+    btnElement.innerHTML = `
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="3">
+        <polyline points="20 6 9 17 4 12"></polyline>
+      </svg>
+      <span style="color: #10b981; font-weight: 700;">Copied!</span>
+    `;
+    btnElement.style.borderColor = '#a7f3d0';
+    btnElement.style.background = '#ecfdf5';
     setTimeout(() => {
-      btnElement.textContent = origText;
+      btnElement.innerHTML = origText;
+      btnElement.style.borderColor = '';
       btnElement.style.background = '';
-      btnElement.style.color = '';
     }, 2000);
   });
 };
