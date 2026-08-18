@@ -8,7 +8,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { v4 as uuidv4 } from 'uuid';
 import { PORT, UPLOADS_DIR, getPublicBaseUrl } from './config.js';
-import { RoomModel, SignatureModel, UserModel } from './database.js';
+import { RoomModel, RoomSignerModel, SignatureModel, UserModel } from './database.js';
 import { PdfService } from './pdfService.js';
 import { AuthService } from './authService.js';
 import { EmailService } from './emailService.js';
@@ -650,6 +650,40 @@ app.post('/api/rooms', upload.single('pdf'), async (req, res) => {
       console.log(`[QuickSign API] ℹ️ No designated target page specified; document will start at Page 1`);
     }
 
+    const isSequential = req.body.isSequential === 'true' || req.body.isSequential === true || req.body.isSequential === '1';
+    let signersList = [];
+    if (isSequential) {
+      try {
+        signersList = typeof req.body.signers === 'string' ? JSON.parse(req.body.signers) : (req.body.signers || []);
+      } catch (e) {
+        if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+        return res.status(400).json({ error: 'Invalid signers JSON data' });
+      }
+
+      if (!Array.isArray(signersList) || signersList.length < 1) {
+        if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+        return res.status(400).json({ error: 'At least one signer is required for sequential signing.' });
+      }
+
+      const maxSigners = isPro ? 20 : 10;
+      if (signersList.length > maxSigners) {
+        if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+        return res.status(400).json({
+          error: `Limit exceeded: ${isPro ? 'Pro accounts allow up to 20 signers' : 'Free tier allows up to 10 signers'}`
+        });
+      }
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      for (let i = 0; i < signersList.length; i++) {
+        const s = signersList[i];
+        const sEmail = (s.email || s.signerEmail || '').trim();
+        if (!sEmail || !emailRegex.test(sEmail)) {
+          if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+          return res.status(400).json({ error: `Valid email is required for Signer #${i + 1}.` });
+        }
+      }
+    }
+
     const adminKey = 'adm_' + uuidv4().replace(/-/g, '').slice(0, 16);
     const createdAt = new Date().toISOString();
 
@@ -663,17 +697,58 @@ app.post('/api/rooms', upload.single('pdf'), async (req, res) => {
       adminKey,
       hostUserId: req.user.id,
       isPro,
+      isSequential: isSequential ? 1 : 0,
+      currentStep: 1,
       createdAt
     });
+
+    let createdSigners = [];
+    if (isSequential && signersList.length > 0) {
+      const dbSigners = signersList.map((s, idx) => {
+        const stepOrder = idx + 1;
+        let sPage = null;
+        if (s.targetPage !== undefined && s.targetPage !== null && String(s.targetPage).trim() !== '') {
+          const p = parseInt(s.targetPage, 10);
+          if (!isNaN(p) && p >= 1 && p <= totalPages) sPage = p;
+        }
+        return {
+          id: 'rsig_' + uuidv4().replace(/-/g, '').slice(0, 10),
+          roomId: room.id,
+          stepOrder,
+          signerName: (s.name || s.signerName || '').trim(),
+          signerEmail: (s.email || s.signerEmail || '').toLowerCase().trim(),
+          targetPage: sPage,
+          token: 'stok_' + uuidv4().replace(/-/g, '').slice(0, 16),
+          status: stepOrder === 1 ? 'active' : 'pending',
+          signedAt: null,
+          createdAt
+        };
+      });
+
+      createdSigners = RoomSignerModel.createMany(dbSigners);
+    }
 
     // Increment lifetime quota counter
     UserModel.incrementLifetimeRooms(req.user.id);
 
     const baseUrl = getPublicBaseUrl(req);
     const elapsed = Date.now() - startTime;
-    console.log(`[QuickSign API] ✅ Room created successfully: ID=${room.id}, Title="${room.title}" (${elapsed}ms)`);
+    console.log(`[QuickSign API] ✅ Room created successfully: ID=${room.id}, Title="${room.title}", Sequential=${Boolean(room.is_sequential)} (${elapsed}ms)`);
     console.log(`[QuickSign API] 🔗 Share URL: ${baseUrl}/sign/${room.id}`);
     console.log(`[QuickSign API] 🔑 Manage URL: ${baseUrl}/manage/${room.id}?key=${room.admin_key}`);
+
+    // Trigger Step 1 email asynchronously if sequential
+    if (isSequential && createdSigners.length > 0) {
+      const step1 = createdSigners[0];
+      EmailService.sendStep1SignerEmail({
+        recipientEmail: step1.signer_email,
+        hostEmail: req.user.email,
+        hostName: null,
+        docTitle: room.title,
+        signUrl: `${baseUrl}/sign/${room.id}?token=${step1.token}`,
+        targetPage: step1.target_page || room.target_page
+      }).catch(e => console.error('[EmailService] ❌ Step 1 email dispatch error:', e.message));
+    }
 
     res.json({
       success: true,
@@ -683,6 +758,17 @@ app.post('/api/rooms', upload.single('pdf'), async (req, res) => {
       totalPages: room.total_pages,
       adminKey: room.admin_key,
       expiresAt: room.expires_at,
+      isSequential: Boolean(room.is_sequential),
+      currentStep: room.current_step,
+      signers: createdSigners.map(s => ({
+        stepOrder: s.step_order,
+        signerName: s.signer_name,
+        signerEmail: s.signer_email,
+        targetPage: s.target_page,
+        token: s.token,
+        status: s.status,
+        signUrl: `${baseUrl}/sign/${room.id}?token=${s.token}`
+      })),
       shareUrl: `${baseUrl}/sign/${room.id}`,
       manageUrl: `${baseUrl}/manage/${room.id}?key=${room.admin_key}`
     });
@@ -774,6 +860,26 @@ app.get('/api/rooms/:id', (req, res) => {
   const signatures = SignatureModel.getByRoomId(room.id);
   const baseUrl = getPublicBaseUrl(req);
 
+  const adminKey = req.query.key || req.headers['x-admin-key'];
+  const isOwner = req.user && req.user.id === room.host_user_id;
+  const hasKey = adminKey && adminKey === room.admin_key;
+
+  let signersData = undefined;
+  if (room.is_sequential && (isOwner || hasKey)) {
+    const allSigners = RoomSignerModel.getByRoomId(room.id);
+    signersData = allSigners.map(s => ({
+      id: s.id,
+      stepOrder: s.step_order,
+      signerName: s.signer_name,
+      signerEmail: s.signer_email,
+      targetPage: s.target_page,
+      token: s.token,
+      status: s.status,
+      signedAt: s.signed_at,
+      signUrl: `${baseUrl}/sign/${room.id}?token=${s.token}`
+    }));
+  }
+
   res.json({
     id: room.id,
     title: room.title,
@@ -781,6 +887,9 @@ app.get('/api/rooms/:id', (req, res) => {
     targetPage: room.target_page,
     totalPages: room.total_pages,
     isFinalized: Boolean(room.is_finalized),
+    isSequential: Boolean(room.is_sequential),
+    currentStep: room.current_step || 1,
+    signers: signersData,
     createdAt: room.created_at,
     expiresAt: room.expires_at,
     signatures: signatures.map(s => ({
@@ -798,6 +907,97 @@ app.get('/api/rooms/:id', (req, res) => {
     })),
     shareUrl: `${baseUrl}/sign/${room.id}`,
     downloadUrl: room.is_finalized ? `${baseUrl}/api/rooms/${room.id}/download` : null
+  });
+});
+
+/**
+ * Get signer session state for sequential gating
+ */
+app.get('/api/rooms/:id/signer-session', (req, res) => {
+  const room = RoomModel.getById(req.params.id);
+  if (!room) {
+    return res.status(404).json({ error: 'Signing room not found' });
+  }
+  if (isRoomExpired(room)) {
+    runJanitorCleanup();
+    return res.status(410).json({ error: EXPIRED_ROOM_ERROR });
+  }
+
+  if (!room.is_sequential) {
+    return res.json({
+      isSequential: false,
+      canSign: !room.is_finalized,
+      isFinalized: Boolean(room.is_finalized)
+    });
+  }
+
+  const token = req.query.token;
+  if (!token) {
+    return res.status(403).json({
+      isSequential: true,
+      canSign: false,
+      error: 'TOKEN_REQUIRED',
+      message: 'A personal signing link with access token is required to view this document.'
+    });
+  }
+
+  const signer = RoomSignerModel.getByToken(token);
+  if (!signer || signer.room_id !== room.id) {
+    return res.status(403).json({
+      isSequential: true,
+      canSign: false,
+      error: 'INVALID_TOKEN',
+      message: 'The access token is invalid or expired.'
+    });
+  }
+
+  const allSigners = RoomSignerModel.getByRoomId(room.id);
+  const totalSteps = allSigners.length;
+  const activeSigner = allSigners.find(s => s.step_order === room.current_step);
+  const prevSigner = signer.step_order > 1 ? allSigners.find(s => s.step_order === signer.step_order - 1) : null;
+
+  if (room.is_finalized || signer.status === 'signed') {
+    return res.json({
+      isSequential: true,
+      canSign: false,
+      status: 'signed',
+      myStep: signer.step_order,
+      currentStep: room.current_step,
+      totalSteps,
+      signerName: signer.signer_name,
+      signerEmail: signer.signer_email,
+      targetPage: signer.target_page || room.target_page,
+      isFinalized: Boolean(room.is_finalized)
+    });
+  }
+
+  if (signer.step_order > room.current_step) {
+    return res.json({
+      isSequential: true,
+      canSign: false,
+      status: 'waiting_previous',
+      myStep: signer.step_order,
+      currentStep: room.current_step,
+      totalSteps,
+      signerName: signer.signer_name,
+      signerEmail: signer.signer_email,
+      activeSignerEmail: activeSigner ? activeSigner.signer_email : null,
+      targetPage: signer.target_page || room.target_page
+    });
+  }
+
+  // Active step
+  return res.json({
+    isSequential: true,
+    canSign: true,
+    status: 'active',
+    myStep: signer.step_order,
+    currentStep: room.current_step,
+    totalSteps,
+    signerName: signer.signer_name,
+    signerEmail: signer.signer_email,
+    previousSignerEmail: prevSigner ? prevSigner.signer_email : null,
+    targetPage: signer.target_page || room.target_page
   });
 });
 
@@ -821,14 +1021,34 @@ app.post('/api/rooms/:id/signatures', (req, res) => {
     return res.status(400).json({ error: 'This document has already been finalized and sealed.' });
   }
 
-  const { signerName, signerTitle, page, xRatio, yRatio, widthRatio, heightRatio, signatureData, showName } = req.body;
+  let effectiveSignerName = (req.body.signerName || 'Signer').trim();
+  if (room.is_sequential) {
+    const token = req.body.token || req.query.token;
+    if (!token) {
+      return res.status(403).json({ error: 'TOKEN_REQUIRED', message: 'A valid signer access token is required for this sequential document.' });
+    }
+    const signer = RoomSignerModel.getByToken(token);
+    if (!signer || signer.room_id !== room.id) {
+      return res.status(403).json({ error: 'INVALID_TOKEN', message: 'Invalid signer access token.' });
+    }
+    if (signer.status === 'signed') {
+      return res.status(403).json({ error: 'ALREADY_SIGNED', message: 'You have already completed your signature for this document.' });
+    }
+    if (signer.step_order !== room.current_step) {
+      return res.status(403).json({ error: 'NOT_YOUR_TURN', message: 'It is not your turn to sign this document yet.' });
+    }
+    if (signer.signer_name) {
+      effectiveSignerName = signer.signer_name;
+    }
+  }
+
+  const { signerTitle, page, xRatio, yRatio, widthRatio, heightRatio, signatureData, showName } = req.body;
 
   if (!signatureData || page === undefined || xRatio === undefined || yRatio === undefined) {
     console.warn(`[QuickSign API] ⚠️ Signature rejected: Missing required fields`, { signatureData: Boolean(signatureData), page, xRatio, yRatio });
     return res.status(400).json({ error: 'Missing required signature fields' });
   }
 
-  const effectiveSignerName = (signerName || 'Signer').trim();
   const sigId = 'sig_' + uuidv4().replace(/-/g, '').slice(0, 10);
   const createdAt = new Date().toISOString();
 
@@ -947,6 +1167,161 @@ app.get('/api/rooms/:id/download', (req, res) => {
 
   const downloadFilename = `Signed_${room.original_filename.replace(/\.pdf$/i, '')}_final.pdf`;
   res.download(finalFilePath, downloadFilename);
+});
+
+/**
+ * Complete step and cascade to next signer or auto-finalize if last step
+ */
+app.post('/api/rooms/:id/complete-step', async (req, res) => {
+  const room = RoomModel.getById(req.params.id);
+  if (!room) {
+    return res.status(404).json({ error: 'Signing room not found' });
+  }
+  if (isRoomExpired(room)) {
+    runJanitorCleanup();
+    return res.status(410).json({ error: EXPIRED_ROOM_ERROR });
+  }
+  if (!room.is_sequential) {
+    return res.status(400).json({ error: 'This room is not in sequential signing mode.' });
+  }
+  if (room.is_finalized) {
+    return res.status(400).json({ error: 'This document has already been finalized and sealed.' });
+  }
+
+  const token = req.body.token || req.query.token;
+  if (!token) {
+    return res.status(403).json({ error: 'Token is required' });
+  }
+
+  const signer = RoomSignerModel.getByToken(token);
+  if (!signer || signer.room_id !== room.id) {
+    return res.status(403).json({ error: 'Invalid signer access token.' });
+  }
+
+  if (signer.step_order !== room.current_step) {
+    return res.status(400).json({ error: 'It is not your turn to complete this step.' });
+  }
+
+  const signatures = SignatureModel.getByRoomId(room.id);
+  if (signatures.length === 0) {
+    return res.status(400).json({ error: 'Please place at least one signature on the document before completing your turn.' });
+  }
+
+  const nowIso = new Date().toISOString();
+  RoomSignerModel.updateStatus(signer.id, 'signed', nowIso);
+
+  const allSigners = RoomSignerModel.getByRoomId(room.id);
+  const totalSteps = allSigners.length;
+  const baseUrl = getPublicBaseUrl(req);
+
+  if (signer.step_order < totalSteps) {
+    // Advance to next step
+    const nextStepOrder = signer.step_order + 1;
+    RoomSignerModel.advanceStep(room.id, nextStepOrder);
+    const nextSigner = allSigners.find(s => s.step_order === nextStepOrder);
+
+    if (nextSigner) {
+      EmailService.sendNextSignerEmail({
+        recipientEmail: nextSigner.signer_email,
+        previousSignerEmail: signer.signer_email,
+        docTitle: room.title,
+        signUrl: `${baseUrl}/sign/${room.id}?token=${nextSigner.token}`,
+        targetPage: nextSigner.target_page || room.target_page
+      }).catch(e => console.error('[EmailService] ❌ Step N email dispatch error:', e.message));
+    }
+
+    return res.json({
+      success: true,
+      allCompleted: false,
+      nextStep: nextStepOrder,
+      message: `Your signature was recorded and step ${nextStepOrder} has been notified.`
+    });
+  } else {
+    // All signers have completed! Auto-seal the PDF
+    try {
+      console.log(`[QuickSign API] 🔒 All ${totalSteps} sequential signers completed! Auto-sealing Room ${room.id}...`);
+      const allSigs = SignatureModel.getByRoomId(room.id);
+      await PdfService.stampAndFinalizePdf(room, allSigs);
+      RoomModel.markFinalized(room.id);
+
+      const hostUser = room.host_user_id ? UserModel.getById(room.host_user_id) : null;
+      const creatorEmail = hostUser ? hostUser.email : null;
+
+      if (creatorEmail) {
+        EmailService.sendCreatorCompletionEmail({
+          creatorEmail,
+          docTitle: room.title,
+          downloadUrl: `${baseUrl}/api/rooms/${room.id}/download`,
+          manageUrl: `${baseUrl}/manage/${room.id}?key=${room.admin_key}`
+        }).catch(e => console.error('[EmailService] ❌ Creator completion email dispatch error:', e.message));
+      }
+
+      return res.json({
+        success: true,
+        allCompleted: true,
+        downloadUrl: `${baseUrl}/api/rooms/${room.id}/download`,
+        message: 'All signers have finished! The document has been sealed and the creator notified.'
+      });
+    } catch (err) {
+      console.error('[QuickSign API] ❌ Auto-finalize error:', err);
+      return res.status(500).json({ error: 'Failed to auto-finalize document.' });
+    }
+  }
+});
+
+/**
+ * Resend step notification email (Admin only)
+ */
+app.post('/api/rooms/:id/resend-step-email', async (req, res) => {
+  const room = RoomModel.getById(req.params.id);
+  if (!room) {
+    return res.status(404).json({ error: 'Signing room not found' });
+  }
+
+  const key = req.query.key || req.body.key;
+  const isOwner = req.user && req.user.id === room.host_user_id;
+  const hasKey = key && key === room.admin_key;
+
+  if (!isOwner && !hasKey) {
+    return res.status(403).json({ error: 'Unauthorized: Invalid admin key or login session' });
+  }
+
+  if (!room.is_sequential) {
+    return res.status(400).json({ error: 'This room is not sequential.' });
+  }
+
+  const allSigners = RoomSignerModel.getByRoomId(room.id);
+  const activeSigner = allSigners.find(s => s.step_order === room.current_step);
+  if (!activeSigner) {
+    return res.status(400).json({ error: 'No active signer found for current step.' });
+  }
+
+  const baseUrl = getPublicBaseUrl(req);
+  if (room.current_step === 1) {
+    const hostUser = room.host_user_id ? UserModel.getById(room.host_user_id) : null;
+    await EmailService.sendStep1SignerEmail({
+      recipientEmail: activeSigner.signer_email,
+      hostEmail: hostUser ? hostUser.email : 'QuickSignPDF Host',
+      hostName: null,
+      docTitle: room.title,
+      signUrl: `${baseUrl}/sign/${room.id}?token=${activeSigner.token}`,
+      targetPage: activeSigner.target_page || room.target_page
+    });
+  } else {
+    const prevSigner = allSigners.find(s => s.step_order === room.current_step - 1);
+    await EmailService.sendNextSignerEmail({
+      recipientEmail: activeSigner.signer_email,
+      previousSignerEmail: prevSigner ? prevSigner.signer_email : null,
+      docTitle: room.title,
+      signUrl: `${baseUrl}/sign/${room.id}?token=${activeSigner.token}`,
+      targetPage: activeSigner.target_page || room.target_page
+    });
+  }
+
+  res.json({
+    success: true,
+    message: `Invitation email resent to ${activeSigner.signer_email}`
+  });
 });
 
 // Configure multer memory storage for ephemeral self-signing

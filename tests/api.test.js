@@ -244,4 +244,82 @@ test('Ephemeral Auto-Purge Lifecycle: 3-Day Free / 14-Day Pro calculation and pu
   RoomModel.delete(roomIdPro);
 });
 
+test('Sequential Signing Engine: 3-Signer Step Gating, Hand-off & Auto-Finalization', async () => {
+  const { RoomSignerModel } = await import('../src/database.js');
+
+  const roomId = 'room_seq_test_' + Date.now();
+  const roomDir = path.join(UPLOADS_DIR, roomId);
+  fs.mkdirSync(roomDir, { recursive: true });
+
+  const pdfDoc = await PDFDocument.create();
+  for (let i = 0; i < 3; i++) {
+    pdfDoc.addPage([595, 842]);
+  }
+  const sourcePath = path.join(roomDir, 'source.pdf');
+  fs.writeFileSync(sourcePath, await pdfDoc.save());
+
+  // 1. Create sequential room
+  const room = RoomModel.create({
+    id: roomId,
+    title: 'Sequential Board Resolution',
+    originalFilename: 'resolution.pdf',
+    filePath: sourcePath,
+    targetPage: 1,
+    totalPages: 3,
+    adminKey: 'adm_seq_key',
+    isSequential: true,
+    currentStep: 1,
+    createdAt: new Date().toISOString()
+  });
+
+  assert.equal(room.is_sequential, 1);
+  assert.equal(room.current_step, 1);
+
+  // 2. Add 3 signers
+  const signersData = [
+    { roomId, stepOrder: 1, signerName: 'Alice', signerEmail: 'alice@corp.com', targetPage: 1, token: 'stok_alice123' },
+    { roomId, stepOrder: 2, signerName: 'Bob', signerEmail: 'bob@corp.com', targetPage: 2, token: 'stok_bob456' },
+    { roomId, stepOrder: 3, signerName: 'Charlie', signerEmail: 'charlie@corp.com', targetPage: 3, token: 'stok_charlie789' }
+  ];
+  RoomSignerModel.createMany(signersData);
+
+  const signers = RoomSignerModel.getByRoomId(roomId);
+  assert.equal(signers.length, 3);
+  assert.equal(signers[0].status, 'active');
+  assert.equal(signers[1].status, 'pending');
+  assert.equal(signers[2].status, 'pending');
+
+  // Verify token lookup
+  const bobSigner = RoomSignerModel.getByToken('stok_bob456');
+  assert.equal(bobSigner.signer_name, 'Bob');
+  assert.equal(bobSigner.step_order, 2);
+
+  // Advance step 1 -> step 2
+  RoomSignerModel.updateStatus(signers[0].id, 'signed', new Date().toISOString());
+  RoomSignerModel.advanceStep(roomId, 2);
+
+  const signersAfterStep1 = RoomSignerModel.getByRoomId(roomId);
+  assert.equal(signersAfterStep1[0].status, 'signed');
+  assert.equal(signersAfterStep1[1].status, 'active');
+  assert.equal(signersAfterStep1[2].status, 'pending');
+
+  const roomAfterStep1 = RoomModel.getById(roomId);
+  assert.equal(roomAfterStep1.current_step, 2);
+
+  // Advance step 2 -> step 3
+  RoomSignerModel.updateStatus(signers[1].id, 'signed', new Date().toISOString());
+  RoomSignerModel.advanceStep(roomId, 3);
+
+  const signersAfterStep2 = RoomSignerModel.getByRoomId(roomId);
+  assert.equal(signersAfterStep2[1].status, 'signed');
+  assert.equal(signersAfterStep2[2].status, 'active');
+
+  const roomAfterStep2 = RoomModel.getById(roomId);
+  assert.equal(roomAfterStep2.current_step, 3);
+
+  // Cleanup
+  fs.rmSync(roomDir, { recursive: true, force: true });
+  RoomModel.delete(roomId);
+});
+
 

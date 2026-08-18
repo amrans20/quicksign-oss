@@ -151,10 +151,23 @@ async function checkAuth() {
   }
 }
 
+// Sequential Management Elements
+const chipSequential = document.getElementById('chipSequential');
+const sequentialTrackerSection = document.getElementById('sequentialTrackerSection');
+const currentStepPill = document.getElementById('currentStepPill');
+const btnResendStepEmail = document.getElementById('btnResendStepEmail');
+const sequentialStepper = document.getElementById('sequentialStepper');
+const genericShareSection = document.getElementById('genericShareSection');
+const sequentialSignersTableContainer = document.getElementById('sequentialSignersTableContainer');
+const sequentialSignersTbody = document.getElementById('sequentialSignersTbody');
+const standardSignaturesTableContainer = document.getElementById('standardSignaturesTableContainer');
+const rosterTitleText = document.getElementById('rosterTitleText');
+
 // Fetch Room State and Signatures
 async function fetchRoomState() {
   try {
-    const res = await fetch(`/api/rooms/${roomId}`);
+    const url = `/api/rooms/${roomId}${adminKey ? `?key=${encodeURIComponent(adminKey)}` : ''}`;
+    const res = await fetch(url);
     if (!res.ok) throw new Error('Failed to load room');
     const data = await res.json();
 
@@ -194,10 +207,159 @@ async function fetchRoomState() {
       stopPolling();
     }
 
+    // Handle Sequential vs Standard Layouts
+    if (data.isSequential) {
+      if (chipSequential) chipSequential.style.display = 'inline-flex';
+      if (sequentialTrackerSection) sequentialTrackerSection.style.display = 'block';
+      if (genericShareSection) genericShareSection.style.display = 'none';
+      if (rosterTitleText) rosterTitleText.textContent = 'Sequential Routing Roster';
+      renderSequentialWorkflow(data);
+    } else {
+      if (chipSequential) chipSequential.style.display = 'none';
+      if (sequentialTrackerSection) sequentialTrackerSection.style.display = 'none';
+      if (genericShareSection) genericShareSection.style.display = 'block';
+      if (rosterTitleText) rosterTitleText.textContent = 'Signatures Collected';
+      if (sequentialSignersTableContainer) sequentialSignersTableContainer.style.display = 'none';
+    }
+
     renderRoster(data.signatures || []);
   } catch (err) {
     console.error('Error fetching room:', err);
   }
+}
+
+// Render Sequential Stepper and Signer Roster
+function renderSequentialWorkflow(roomData) {
+  const signers = roomData.signers || [];
+  const currentStep = roomData.currentStep || 1;
+  const isDocFinal = Boolean(roomData.isFinalized || roomData.is_finalized);
+
+  if (currentStepPill) {
+    if (isDocFinal) {
+      currentStepPill.textContent = 'All Steps Complete ✅';
+      currentStepPill.style.background = '#ecfdf5';
+      currentStepPill.style.color = '#065f46';
+      currentStepPill.style.borderColor = '#a7f3d0';
+    } else {
+      currentStepPill.textContent = `Step ${currentStep} of ${signers.length} Active ✍️`;
+      currentStepPill.style.background = '#eff6ff';
+      currentStepPill.style.color = '#1d4ed8';
+      currentStepPill.style.borderColor = '#bfdbfe';
+    }
+  }
+
+  if (btnResendStepEmail) {
+    btnResendStepEmail.style.display = isDocFinal ? 'none' : 'inline-flex';
+  }
+
+  // 1. Render Stepper
+  if (sequentialStepper && signers.length > 0) {
+    const stepHtmls = signers.map((signer, idx) => {
+      let stepClass = 'pending';
+      let icon = '⏸️';
+      let label = signer.signer_name || signer.signer_email.split('@')[0];
+
+      if (signer.status === 'signed' || isDocFinal) {
+        stepClass = 'completed';
+        icon = '✓';
+      } else if (signer.step_order === currentStep) {
+        stepClass = 'active';
+        icon = '✍️';
+      }
+
+      return `
+        <div class="stepper-step ${stepClass}">
+          <span>${icon}</span>
+          <span>Step ${signer.step_order}: ${escapeHtml(label)}</span>
+        </div>
+      `;
+    });
+
+    sequentialStepper.innerHTML = stepHtmls.join('<span class="stepper-arrow">&rarr;</span>');
+  }
+
+  // 2. Render Sequential Signers Table
+  if (sequentialSignersTableContainer && sequentialSignersTbody) {
+    sequentialSignersTableContainer.style.display = 'block';
+
+    sequentialSignersTbody.innerHTML = signers.map(s => {
+      const privateUrl = `${window.location.origin}/sign/${roomId}?token=${s.token}`;
+      let statusBadge = '';
+
+      if (s.status === 'signed' || isDocFinal) {
+        statusBadge = '<span class="status-chip" style="background: #ecfdf5; color: #065f46; border-color: #a7f3d0;">✓ Signed</span>';
+      } else if (s.step_order === currentStep) {
+        statusBadge = '<span class="status-chip" style="background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe;">✍️ Current Turn</span>';
+      } else {
+        statusBadge = '<span class="status-chip" style="background: var(--bg-muted); color: var(--text-muted); border-color: var(--border);">⏸️ Queued</span>';
+      }
+
+      return `
+        <tr>
+          <td><strong style="color: var(--text-muted);">#${s.step_order}</strong></td>
+          <td>
+            <div style="font-weight: 700; color: var(--text-primary); font-size: 0.92rem;">${escapeHtml(s.signer_name || 'Signer')}</div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary);">${escapeHtml(s.signer_email)}</div>
+          </td>
+          <td><span class="status-chip page-badge">${s.target_page ? `Page ${s.target_page}` : (roomData.targetPage ? `Page ${roomData.targetPage}` : 'Page 1')}</span></td>
+          <td>${statusBadge}</td>
+          <td style="text-align: right;">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="copySignerLink('${privateUrl}', this)" style="font-size: 0.78rem; padding: 0.25rem 0.55rem; white-space: nowrap;">
+              <span>📋 Copy Link</span>
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+}
+
+// Global copy helper for private signer links
+window.copySignerLink = async function(link, btnEl) {
+  try {
+    await navigator.clipboard.writeText(link);
+    if (btnEl) {
+      const origText = btnEl.innerHTML;
+      btnEl.innerHTML = '<span>✓ Copied!</span>';
+      btnEl.style.background = '#059669';
+      btnEl.style.color = '#ffffff';
+      setTimeout(() => {
+        btnEl.innerHTML = origText;
+        btnEl.style.background = '';
+        btnEl.style.color = '';
+      }, 2000);
+    }
+    showToast('Signer private link copied to clipboard!');
+  } catch (e) {
+    prompt('Copy signer link:', link);
+  }
+};
+
+// Resend Email for Current Active Step
+if (btnResendStepEmail) {
+  btnResendStepEmail.addEventListener('click', async () => {
+    btnResendStepEmail.disabled = true;
+    btnResendStepEmail.innerHTML = '<span class="spinner"></span> Sending...';
+
+    try {
+      const res = await fetch(`/api/rooms/${roomId}/resend-step-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: adminKey })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to resend email');
+      }
+      showToast(`✉️ ${data.message}`);
+    } catch (err) {
+      console.error('Resend email error:', err);
+      showToast(`❌ ${err.message || 'Failed to resend email'}`);
+    } finally {
+      btnResendStepEmail.disabled = false;
+      btnResendStepEmail.innerHTML = '<span>📧 Resend Current Signer Email</span>';
+    }
+  });
 }
 
 // Render Signatures Table

@@ -17,10 +17,27 @@
   const completionProSection = document.getElementById('completionProSection');
   const toast = document.getElementById('toast');
 
+  // Sequential Signing Elements
+  const signerStepBadge = document.getElementById('signerStepBadge');
+  const btnFinishHandOff = document.getElementById('btnFinishHandOff');
+  const handOffModal = document.getElementById('handOffModal');
+  const handOffModalDesc = document.getElementById('handOffModalDesc');
+  const btnCancelHandOff = document.getElementById('btnCancelHandOff');
+  const btnConfirmHandOff = document.getElementById('btnConfirmHandOff');
+  const gatingModal = document.getElementById('gatingModal');
+  const gatingIcon = document.getElementById('gatingIcon');
+  const gatingTitle = document.getElementById('gatingTitle');
+  const gatingMessage = document.getElementById('gatingMessage');
+  const btnGatingRefresh = document.getElementById('btnGatingRefresh');
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const signerToken = urlParams.get('token') || urlParams.get('signer') || '';
+
   const pathParts = window.location.pathname.split('/');
   const roomId = pathParts[pathParts.length - 1] || pathParts[pathParts.length - 2];
 
   let roomData = null;
+  let signerSession = null;
   let pdfDoc = null;
   let pageWrappers = [];
   let sigPad = null;
@@ -122,6 +139,38 @@
         throw new Error(msg);
       }
       roomData = await res.json();
+
+      // 1b. If Sequential Room, check signer session & gating
+      if (roomData.isSequential) {
+        try {
+          const sRes = await fetch(`/api/rooms/${roomId}/signer-session?token=${encodeURIComponent(signerToken)}`);
+          signerSession = await sRes.json();
+
+          if (!sRes.ok || !signerSession.canSign) {
+            handleSequentialGating(signerSession);
+          } else {
+            // It is active signer's turn!
+            if (signerStepBadge) {
+              signerStepBadge.textContent = `Step ${signerSession.myStep} of ${signerSession.totalSteps}`;
+              signerStepBadge.style.display = 'inline-flex';
+            }
+            if (signerSession.signerName) {
+              const signerNameInput = document.getElementById('signerNameInput');
+              if (signerNameInput && !signerNameInput.value) {
+                signerNameInput.value = signerSession.signerName;
+              }
+            }
+            if (btnFinishHandOff) {
+              btnFinishHandOff.innerHTML = signerSession.myStep === signerSession.totalSteps
+                ? '<span>🔒 Finish &amp; Seal Document</span>'
+                : '<span>✅ Finish &amp; Hand Off</span>';
+              btnFinishHandOff.style.display = 'inline-flex';
+            }
+          }
+        } catch (e) {
+          console.warn('Signer session check error:', e);
+        }
+      }
 
       docTitleEl.textContent = `${roomData.title} (${roomData.totalPages} pages)`;
 
@@ -369,6 +418,30 @@
         if (data.isFinalized || data.is_finalized) {
           isRoomFinalized = true;
           stopPolling();
+        }
+      }
+
+      // If in sequential room and currently waiting, poll session to automatically unlock when turn arrives
+      if (roomData && roomData.isSequential && signerToken && (!signerSession || !signerSession.canSign)) {
+        const sRes = await fetch(`/api/rooms/${roomId}/signer-session?token=${encodeURIComponent(signerToken)}`);
+        if (sRes.ok) {
+          const freshSession = await sRes.json();
+          if (freshSession.canSign && (!signerSession || !signerSession.canSign)) {
+            signerSession = freshSession;
+            if (gatingModal) gatingModal.classList.remove('active');
+            if (btnOpenSignModal) btnOpenSignModal.style.display = 'inline-flex';
+            if (signerStepBadge) {
+              signerStepBadge.textContent = `Step ${signerSession.myStep} of ${signerSession.totalSteps}`;
+              signerStepBadge.style.display = 'inline-flex';
+            }
+            if (btnFinishHandOff) {
+              btnFinishHandOff.innerHTML = signerSession.myStep === signerSession.totalSteps
+                ? '<span>🔒 Finish &amp; Seal Document</span>'
+                : '<span>✅ Finish &amp; Hand Off</span>';
+              btnFinishHandOff.style.display = 'inline-flex';
+            }
+            showToast('🎉 It is now your turn to review and sign this document!', 5000);
+          }
         }
       }
     } catch (e) {}
@@ -785,6 +858,109 @@
     };
   }
 
+  function handleSequentialGating(session) {
+    if (!gatingModal) return;
+    if (session.status === 'signed' || session.isFinalized) {
+      if (gatingIcon) gatingIcon.textContent = '✅';
+      if (gatingTitle) gatingTitle.textContent = 'Signature Completed';
+      if (gatingMessage) gatingMessage.textContent = 'Your signature has been securely recorded on this document. Thank you!';
+    } else if (session.status === 'waiting_previous') {
+      if (gatingIcon) gatingIcon.textContent = '⏳';
+      if (gatingTitle) gatingTitle.textContent = 'Awaiting Previous Signatures';
+      const activeText = session.activeSignerEmail ? ` (${session.activeSignerEmail})` : '';
+      if (gatingMessage) gatingMessage.textContent = `This document is routed in sequential order. It is currently with Step ${session.currentStep}${activeText}. You will receive an email notification as soon as it is your turn to review and sign.`;
+    } else {
+      if (gatingIcon) gatingIcon.textContent = '🔒';
+      if (gatingTitle) gatingTitle.textContent = 'Personal Access Token Required';
+      if (gatingMessage) gatingMessage.textContent = session.message || 'Please use the personalized signing link sent to your email to access this sequential document.';
+    }
+
+    if (btnOpenSignModal) btnOpenSignModal.style.display = 'none';
+    if (btnFinishHandOff) btnFinishHandOff.style.display = 'none';
+    gatingModal.classList.add('active');
+  }
+
+  if (btnGatingRefresh) {
+    btnGatingRefresh.addEventListener('click', () => {
+      window.location.reload();
+    });
+  }
+
+  // Hand-off button handlers
+  if (btnFinishHandOff) {
+    btnFinishHandOff.addEventListener('click', () => {
+      const placedSignatures = (roomData?.signatures || []).length;
+      if (!hasSignedOnce && placedSignatures === 0) {
+        showToast('Please place at least one signature on the document before completing your turn.', 4000);
+        return;
+      }
+
+      if (handOffModalDesc && signerSession) {
+        if (signerSession.myStep === signerSession.totalSteps) {
+          handOffModalDesc.textContent = 'You have placed your signature(s). Completing your turn will finalize and seal the document for all parties.';
+        } else {
+          handOffModalDesc.textContent = 'You have placed your signature(s). Completing your turn will lock your signatures and automatically notify the next signer via email.';
+        }
+      }
+
+      if (handOffModal) {
+        handOffModal.classList.add('active');
+      }
+    });
+  }
+
+  if (btnCancelHandOff) {
+    btnCancelHandOff.addEventListener('click', () => {
+      if (handOffModal) handOffModal.classList.remove('active');
+    });
+  }
+
+  if (btnConfirmHandOff) {
+    btnConfirmHandOff.addEventListener('click', async () => {
+      btnConfirmHandOff.disabled = true;
+      btnConfirmHandOff.textContent = 'Completing turn...';
+
+      try {
+        const res = await fetch(`/api/rooms/${roomId}/complete-step`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: signerToken })
+        });
+
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Failed to complete signing step');
+        }
+
+        if (handOffModal) handOffModal.classList.remove('active');
+
+        if (btnFinishHandOff) btnFinishHandOff.style.display = 'none';
+        if (btnOpenSignModal) btnOpenSignModal.style.display = 'none';
+
+        showToast(data.message || '🎉 Your turn is complete!');
+
+        if (data.allCompleted) {
+          isRoomFinalized = true;
+          stopPolling();
+        }
+
+        // Show completion confirmation
+        if (completionModal) {
+          const isPro = Boolean(currentUser && currentUser.isProActive);
+          if (completionUpsellSection) completionUpsellSection.style.display = isPro ? 'none' : 'block';
+          if (completionProSection) completionProSection.style.display = isPro ? 'block' : 'none';
+          completionModal.classList.add('active');
+        }
+      } catch (err) {
+        console.error('Complete step error:', err);
+        showToast(err.message || 'Failed to complete turn.');
+      } finally {
+        btnConfirmHandOff.disabled = false;
+        btnConfirmHandOff.textContent = 'Confirm & Send →';
+      }
+    });
+  }
+
   // Submit and lock signature
   btnConfirmPlacement.addEventListener('click', async () => {
     if (!currentPlacement) return;
@@ -801,7 +977,8 @@
       widthRatio: currentPlacement.widthRatio,
       heightRatio: currentPlacement.heightRatio,
       showName: Boolean(currentPlacement.showName),
-      signatureData: currentPlacement.signatureDataUrl
+      signatureData: currentPlacement.signatureDataUrl,
+      token: signerToken || undefined
     };
 
     try {
@@ -816,7 +993,7 @@
         throw new Error(data.error || 'Failed to submit signature');
       }
 
-      showToast('🎉 Signature successfully stamped and locked!');
+      showToast('🎉 Signature successfully stamped and saved!');
       
       if (currentPlacement && currentPlacement.element) {
         currentPlacement.element.remove();
@@ -828,6 +1005,11 @@
 
       // Reset action bar with "Add Another Signature" for continuous multi-page signing
       resetActionBarToDefault('✍️ Add Another Signature');
+
+      // In sequential mode, ensure the Finish & Hand Off button is clearly visible
+      if (signerSession && btnFinishHandOff) {
+        btnFinishHandOff.style.display = 'inline-flex';
+      }
 
       // Trigger reassurance viral completion dialog with smart Pro detection
       if (completionModal) {

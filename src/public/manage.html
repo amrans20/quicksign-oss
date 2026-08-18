@@ -66,6 +66,7 @@
             <span class="doc-chip" id="chipFilename">📄 Loading...</span>
             <span class="doc-chip total-pages" id="chipPages">📑 - Pages</span>
             <span class="doc-chip target-page" id="chipTargetPage">🎯 Target: -</span>
+            <span class="doc-chip" id="chipSequential" style="display: none; background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe;">🔀 Sequential Workflow</span>
             <span class="doc-chip expiry-date" id="chipExpiry" style="display: none;">⏳ Available until -</span>
           </div>
         </div>
@@ -74,7 +75,21 @@
         </a>
       </div>
 
-      <div style="margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1.25rem;">
+      <!-- Sequential Progress Stepper -->
+      <div id="sequentialTrackerSection" style="display: none; margin-top: 1.25rem; border-top: 1px solid var(--border); padding-top: 1.25rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; flex-wrap: wrap; gap: 0.5rem;">
+          <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary);">
+            <span>🔀 Step-by-Step Sequence</span>
+            <span id="currentStepPill" style="font-size: 0.75rem; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 0.2rem 0.5rem; border-radius: 9999px; font-weight: 700; margin-left: 0.4rem;">Step 1 Active</span>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnResendStepEmail" style="font-size: 0.78rem; padding: 0.25rem 0.65rem; font-weight: 600;">
+            <span>📧 Resend Current Signer Email</span>
+          </button>
+        </div>
+        <div class="sequential-stepper" id="sequentialStepper"></div>
+      </div>
+
+      <div id="genericShareSection" style="margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1.25rem;">
         <label class="form-label" style="font-weight: 700;">Share This Single Link With All Signers:</label>
         <div class="share-box">
           <input type="text" id="shareUrlInput" class="share-input" readonly value="Loading link...">
@@ -93,7 +108,7 @@
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
         <div>
           <h2 style="font-size: 1.25rem; font-weight: 800; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
-            <span>Signatures Collected</span>
+            <span id="rosterTitleText">Signatures Collected</span>
             <span class="status-chip" style="background: var(--bg-muted); color: var(--text-primary); font-size: 0.85rem;" id="sigCountBadge">
               <span id="sigCount">0</span>
             </span>
@@ -105,7 +120,25 @@
         </div>
       </div>
 
-      <div style="overflow-x: auto;">
+      <!-- Sequential Signers Roster Table -->
+      <div id="sequentialSignersTableContainer" style="display: none; margin-bottom: 1.5rem; overflow-x: auto;">
+        <table class="roster-table">
+          <thead>
+            <tr>
+              <th style="width: 60px;">Step</th>
+              <th>Signer</th>
+              <th style="width: 110px;">Target Pg</th>
+              <th style="width: 140px;">Status</th>
+              <th style="width: 160px; text-align: right;">Private Link</th>
+            </tr>
+          </thead>
+          <tbody id="sequentialSignersTbody">
+            <!-- Populated by manage.js -->
+          </tbody>
+        </table>
+      </div>
+
+      <div id="standardSignaturesTableContainer" style="overflow-x: auto;">
         <table class="roster-table">
           <thead>
             <tr>

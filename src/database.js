@@ -22,7 +22,23 @@ db.exec(`
     is_finalized INTEGER NOT NULL DEFAULT 0,
     host_user_id TEXT,
     expires_at TEXT,
+    is_sequential INTEGER NOT NULL DEFAULT 0,
+    current_step INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS room_signers (
+    id TEXT PRIMARY KEY,
+    room_id TEXT NOT NULL,
+    step_order INTEGER NOT NULL,
+    signer_name TEXT,
+    signer_email TEXT NOT NULL,
+    target_page INTEGER,
+    token TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'pending',
+    signed_at TEXT,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(room_id) REFERENCES rooms(id) ON DELETE CASCADE
   );
 
   CREATE TABLE IF NOT EXISTS signatures (
@@ -80,6 +96,8 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_signatures_room_id ON signatures(room_id);
+  CREATE INDEX IF NOT EXISTS idx_room_signers_token ON room_signers(token);
+  CREATE INDEX IF NOT EXISTS idx_room_signers_room_step ON room_signers(room_id, step_order);
   CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
   CREATE INDEX IF NOT EXISTS idx_otp_email_code ON otp_tokens(email, otp_code);
 `);
@@ -101,10 +119,13 @@ try {
         admin_key TEXT NOT NULL,
         is_finalized INTEGER NOT NULL DEFAULT 0,
         host_user_id TEXT,
+        expires_at TEXT,
+        is_sequential INTEGER NOT NULL DEFAULT 0,
+        current_step INTEGER NOT NULL DEFAULT 1,
         created_at TEXT NOT NULL
       );
-      INSERT INTO rooms_temp_null (id, title, original_filename, file_path, target_page, total_pages, admin_key, is_finalized, host_user_id, created_at)
-        SELECT id, title, original_filename, file_path, target_page, total_pages, admin_key, is_finalized, host_user_id, created_at FROM rooms;
+      INSERT INTO rooms_temp_null (id, title, original_filename, file_path, target_page, total_pages, admin_key, is_finalized, host_user_id, expires_at, created_at)
+        SELECT id, title, original_filename, file_path, target_page, total_pages, admin_key, is_finalized, host_user_id, expires_at, created_at FROM rooms;
       DROP TABLE rooms;
       ALTER TABLE rooms_temp_null RENAME TO rooms;
       CREATE INDEX IF NOT EXISTS idx_rooms_host_user_id ON rooms(host_user_id);
@@ -128,6 +149,14 @@ try {
 } catch (e) {}
 
 try {
+  db.exec(`ALTER TABLE rooms ADD COLUMN is_sequential INTEGER NOT NULL DEFAULT 0;`);
+} catch (e) {}
+
+try {
+  db.exec(`ALTER TABLE rooms ADD COLUMN current_step INTEGER NOT NULL DEFAULT 1;`);
+} catch (e) {}
+
+try {
   db.exec(`ALTER TABLE users ADD COLUMN saved_signatures TEXT;`);
 } catch (e) {}
 
@@ -139,11 +168,19 @@ try {
   db.exec(`CREATE INDEX IF NOT EXISTS idx_rooms_expires_at ON rooms(expires_at);`);
 } catch (e) {}
 
+try {
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_room_signers_token ON room_signers(token);`);
+} catch (e) {}
+
+try {
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_room_signers_room_step ON room_signers(room_id, step_order);`);
+} catch (e) {}
+
 export const RoomModel = {
   create(room) {
     const stmt = db.prepare(`
-      INSERT INTO rooms (id, title, original_filename, file_path, target_page, total_pages, admin_key, is_finalized, host_user_id, expires_at, created_at)
-      VALUES (@id, @title, @originalFilename, @filePath, @targetPage, @totalPages, @adminKey, 0, @hostUserId, @expiresAt, @createdAt)
+      INSERT INTO rooms (id, title, original_filename, file_path, target_page, total_pages, admin_key, is_finalized, host_user_id, expires_at, is_sequential, current_step, created_at)
+      VALUES (@id, @title, @originalFilename, @filePath, @targetPage, @totalPages, @adminKey, 0, @hostUserId, @expiresAt, @isSequential, @currentStep, @createdAt)
     `);
     const cleanTargetPage = (room.targetPage === null || room.targetPage === undefined || room.targetPage === 0 || isNaN(Number(room.targetPage))) 
       ? null 
@@ -160,7 +197,9 @@ export const RoomModel = {
       ...room,
       targetPage: cleanTargetPage,
       hostUserId: room.hostUserId || null,
-      expiresAt
+      expiresAt,
+      isSequential: room.isSequential ? 1 : 0,
+      currentStep: room.currentStep || 1
     });
     return this.getById(room.id);
   },
@@ -242,6 +281,64 @@ export const SignatureModel = {
   delete(id, roomId) {
     const stmt = db.prepare('DELETE FROM signatures WHERE id = ? AND room_id = ?');
     return stmt.run(id, roomId);
+  }
+};
+
+export const RoomSignerModel = {
+  createMany(signers) {
+    const stmt = db.prepare(`
+      INSERT INTO room_signers (id, room_id, step_order, signer_name, signer_email, target_page, token, status, signed_at, created_at)
+      VALUES (@id, @roomId, @stepOrder, @signerName, @signerEmail, @targetPage, @token, @status, @signedAt, @createdAt)
+    `);
+    const insertMany = db.transaction((list) => {
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i];
+        const record = {
+          id: s.id || `rsig_${Date.now()}_${Math.random().toString(36).substring(2, 9)}_${i}`,
+          roomId: s.roomId,
+          stepOrder: s.stepOrder !== undefined ? s.stepOrder : (i + 1),
+          signerName: s.signerName || null,
+          signerEmail: s.signerEmail,
+          targetPage: s.targetPage || null,
+          token: s.token || `stok_${Math.random().toString(36).substring(2, 10)}${Math.random().toString(36).substring(2, 10)}`,
+          status: s.status || (i === 0 ? 'active' : 'pending'),
+          signedAt: s.signedAt || null,
+          createdAt: s.createdAt || new Date().toISOString()
+        };
+        stmt.run(record);
+      }
+    });
+    insertMany(signers);
+    return this.getByRoomId(signers[0].roomId);
+  },
+
+  getByRoomId(roomId) {
+    const stmt = db.prepare('SELECT * FROM room_signers WHERE room_id = ? ORDER BY step_order ASC');
+    return stmt.all(roomId);
+  },
+
+  getByToken(token) {
+    const stmt = db.prepare('SELECT * FROM room_signers WHERE token = ?');
+    return stmt.get(token);
+  },
+
+  getByRoomAndStep(roomId, stepOrder) {
+    const stmt = db.prepare('SELECT * FROM room_signers WHERE room_id = ? AND step_order = ?');
+    return stmt.get(roomId, stepOrder);
+  },
+
+  updateStatus(id, status, signedAt = null) {
+    const stmt = db.prepare('UPDATE room_signers SET status = ?, signed_at = ? WHERE id = ?');
+    stmt.run(status, signedAt, id);
+    const getStmt = db.prepare('SELECT * FROM room_signers WHERE id = ?');
+    return getStmt.get(id);
+  },
+
+  advanceStep(roomId, nextStep) {
+    const updateRoom = db.prepare('UPDATE rooms SET current_step = ? WHERE id = ?');
+    updateRoom.run(nextStep, roomId);
+    const updateSigner = db.prepare("UPDATE room_signers SET status = 'active' WHERE room_id = ? AND step_order = ?");
+    updateSigner.run(roomId, nextStep);
   }
 };
 

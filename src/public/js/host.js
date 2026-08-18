@@ -98,6 +98,21 @@ const myRoomsCard = document.getElementById('myRoomsCard');
 const myRoomsList = document.getElementById('myRoomsList');
 const btnRefreshRooms = document.getElementById('btnRefreshRooms');
 
+// Sequential Signing Roster Elements
+const sequentialGroup = document.getElementById('sequentialGroup');
+const chkSequential = document.getElementById('chkSequential');
+const signerRosterContainer = document.getElementById('signerRosterContainer');
+const signerRowsList = document.getElementById('signerRowsList');
+const btnAddSignerRow = document.getElementById('btnAddSignerRow');
+const signerCountBadge = document.getElementById('signerCountBadge');
+const signerLimitHint = document.getElementById('signerLimitHint');
+
+let signerRows = [
+  { name: '', email: '', targetPage: '' },
+  { name: '', email: '', targetPage: '' },
+  { name: '', email: '', targetPage: '' }
+];
+
 let currentUser = null;
 let currentAuthMode = 'login'; // 'login' or 'register'
 let selectedFile = null;
@@ -682,10 +697,92 @@ btnChangeFile.addEventListener('click', () => {
   dropzone.style.display = 'block';
   settingsGroup.style.display = 'none';
   targetPageGroup.style.display = 'none';
+  if (sequentialGroup) sequentialGroup.style.display = 'none';
+  if (chkSequential) chkSequential.checked = false;
+  if (signerRosterContainer) signerRosterContainer.style.display = 'none';
   uploadProgressContainer.style.display = 'none';
   clearError();
   btnSubmit.disabled = true;
 });
+
+function getMaxSignersAllowed() {
+  return (currentUser && currentUser.subscriptionTier === 'pro') ? 20 : 10;
+}
+
+function renderSignerRows() {
+  if (!signerRowsList) return;
+  signerRowsList.innerHTML = '';
+  const maxSigners = getMaxSignersAllowed();
+  if (signerCountBadge) {
+    signerCountBadge.textContent = `${signerRows.length} / ${maxSigners} Signers`;
+  }
+  if (signerLimitHint) {
+    signerLimitHint.textContent = (currentUser && currentUser.subscriptionTier === 'pro') 
+      ? 'Pro accounts support up to 20 signers' 
+      : 'Free accounts support up to 10 signers';
+  }
+  if (btnAddSignerRow) {
+    btnAddSignerRow.disabled = signerRows.length >= maxSigners;
+  }
+
+  signerRows.forEach((signer, idx) => {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'signer-row';
+    rowEl.innerHTML = `
+      <span class="signer-step-badge">#${idx + 1}</span>
+      <input type="text" class="form-input signer-input signer-input-name" placeholder="Name (Optional)" value="${escapeHtml(signer.name || '')}" style="flex: 1.2; min-width: 110px;">
+      <input type="email" class="form-input signer-input signer-input-email" placeholder="signer@example.com *" required value="${escapeHtml(signer.email || '')}" style="flex: 2; min-width: 150px;">
+      <input type="number" class="form-input signer-input signer-input-page" min="1" ${detectedTotalPages ? `max="${detectedTotalPages}"` : ''} placeholder="${targetPageInput?.value ? `Pg ${targetPageInput.value}` : (detectedTotalPages ? `Pg 1-${detectedTotalPages}` : 'Pg')}" value="${signer.targetPage || ''}" style="width: 85px; flex-shrink: 0;">
+      <button type="button" class="signer-remove-btn" title="Remove signer" ${signerRows.length <= 1 ? 'disabled' : ''}>🗑️</button>
+    `;
+
+    const nameInput = rowEl.querySelector('.signer-input-name');
+    const emailInput = rowEl.querySelector('.signer-input-email');
+    const pageInput = rowEl.querySelector('.signer-input-page');
+    const removeBtn = rowEl.querySelector('.signer-remove-btn');
+
+    nameInput.addEventListener('input', (e) => { signerRows[idx].name = e.target.value; });
+    emailInput.addEventListener('input', (e) => { signerRows[idx].email = e.target.value; });
+    pageInput.addEventListener('input', (e) => { signerRows[idx].targetPage = e.target.value; });
+
+    removeBtn.addEventListener('click', () => {
+      if (signerRows.length > 1) {
+        signerRows.splice(idx, 1);
+        renderSignerRows();
+      }
+    });
+
+    signerRowsList.appendChild(rowEl);
+  });
+}
+
+if (chkSequential) {
+  chkSequential.addEventListener('change', () => {
+    if (chkSequential.checked) {
+      if (signerRows.length === 0) {
+        signerRows = [
+          { name: '', email: '', targetPage: '' },
+          { name: '', email: '', targetPage: '' },
+          { name: '', email: '', targetPage: '' }
+        ];
+      }
+      signerRosterContainer.style.display = 'block';
+      renderSignerRows();
+    } else {
+      signerRosterContainer.style.display = 'none';
+    }
+  });
+}
+
+if (btnAddSignerRow) {
+  btnAddSignerRow.addEventListener('click', () => {
+    const maxSigners = getMaxSignersAllowed();
+    if (signerRows.length < maxSigners) {
+      signerRows.push({ name: '', email: '', targetPage: '' });
+      renderSignerRows();
+    }
+  });
+}
 
 async function handleFileSelected(file) {
   clearError();
@@ -709,6 +806,7 @@ async function handleFileSelected(file) {
   filePreview.classList.add('active');
   settingsGroup.style.display = 'block';
   targetPageGroup.style.display = 'block';
+  if (sequentialGroup) sequentialGroup.style.display = 'block';
 
   if (!docTitleInput.value.trim()) {
     docTitleInput.value = file.name.replace(/\.pdf$/i, '');
@@ -733,6 +831,10 @@ async function handleFileSelected(file) {
   } catch (err) {
     pageHintText.textContent = 'Page count will be verified on server';
     targetPageInput.value = '';
+  }
+
+  if (chkSequential && chkSequential.checked) {
+    renderSignerRows();
   }
 
   btnSubmit.disabled = false;
@@ -822,6 +924,27 @@ async function performRoomCreation(otpCode = '') {
   const targetPageVal = targetPageRaw ? parseInt(targetPageRaw, 10) : '';
   const docTitleVal = docTitleInput.value.trim() || selectedFile.name.replace(/\.pdf$/i, '');
 
+  if (chkSequential && chkSequential.checked) {
+    const maxSigners = getMaxSignersAllowed();
+    if (signerRows.length < 1) {
+      showError('Please add at least one signer for sequential signing.');
+      return;
+    }
+    if (signerRows.length > maxSigners) {
+      showError(`Signer limit exceeded. Maximum ${maxSigners} signers allowed on your plan.`);
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    for (let i = 0; i < signerRows.length; i++) {
+      const s = signerRows[i];
+      if (!s.email || !emailRegex.test(s.email.trim())) {
+        showError(`Please enter a valid email address for Signer #${i + 1}.`);
+        return;
+      }
+    }
+  }
+
   isSubmitting = true;
   btnSubmit.disabled = true;
   btnSubmitText.innerHTML = '<span class="spinner"></span> Creating Signing Room...';
@@ -840,6 +963,15 @@ async function performRoomCreation(otpCode = '') {
   }
   if (otpCode) {
     formData.append('otpCode', otpCode);
+  }
+
+  if (chkSequential && chkSequential.checked) {
+    formData.append('isSequential', 'true');
+    formData.append('signers', JSON.stringify(signerRows.map(s => ({
+      name: (s.name || '').trim(),
+      email: (s.email || '').trim(),
+      targetPage: s.targetPage ? parseInt(s.targetPage, 10) : ''
+    }))));
   }
 
   const xhr = new XMLHttpRequest();

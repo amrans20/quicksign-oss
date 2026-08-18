@@ -1327,3 +1327,156 @@ body {
     display: none !important;
   }
 }
+
+/* Sequential Signing UI */
+.sequential-toggle-box {
+  background: var(--bg-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.15rem;
+  transition: border-color 0.15s ease;
+}
+
+.sequential-toggle-box:hover {
+  border-color: #cbd5e1;
+}
+
+.signer-roster-box {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 1.15rem;
+}
+
+.signer-counter-pill {
+  font-size: 0.75rem;
+  background: var(--bg-muted);
+  border: 1px solid var(--border);
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-full);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.signer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.5rem 0.65rem;
+  transition: all 0.15s ease;
+}
+
+.signer-row:hover {
+  border-color: #cbd5e1;
+  background: #ffffff;
+}
+
+.signer-step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: var(--primary);
+  color: #ffffff;
+  border-radius: 50%;
+  font-size: 0.75rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.signer-input {
+  font-size: 0.85rem !important;
+  padding: 0.45rem 0.65rem !important;
+  border-radius: var(--radius-sm) !important;
+}
+
+.signer-remove-btn {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 0.35rem 0.5rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.95rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.signer-remove-btn:hover:not(:disabled) {
+  color: #ef4444;
+  background: #fee2e2;
+}
+
+.signer-remove-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .signer-row {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .signer-input-name {
+    flex: 1 1 100%;
+  }
+  .signer-input-email {
+    flex: 1 1 60%;
+  }
+  .signer-input-page {
+    flex: 1 1 25%;
+  }
+}
+
+/* Sequential Stepper for Manage Page */
+.sequential-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  overflow-x: auto;
+  padding: 0.75rem 0;
+  margin-bottom: 1.25rem;
+}
+
+.stepper-step {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--bg-muted);
+  border: 1px solid var(--border);
+  font-size: 0.825rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.stepper-step.completed {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+.stepper-step.active {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e40af;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+}
+
+.stepper-step.pending {
+  color: var(--text-muted);
+}
+
+.stepper-arrow {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}

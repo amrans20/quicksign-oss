@@ -431,4 +431,221 @@ test('Browser Test 6: High Concurrency Engine - Gzip Compression & Edge Caching 
   assert.equal(contentEncoding, 'gzip', 'Server must return gzip compressed stream when requested');
 });
 
+test('Browser Test 7: Sequential 3-Signer Gating, Hand-off Cascade & Auto-Sealing Workflow', async () => {
+  const hostEmail = `seq_host_${Date.now()}@example.com`;
+  // 1. Register Host
+  const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: hostEmail, password: 'Password123!' })
+  });
+  const cookieHeader = regRes.headers.get('set-cookie');
+
+  // Upgrade host to Pro
+  const { LicenseModel } = await import('../src/database.js');
+  const testKeyCode = 'QS-SEQ-PRO-' + Date.now();
+  const proKey = LicenseModel.create({
+    keyCode: testKeyCode,
+    durationDays: 365,
+    tier: 'pro'
+  });
+  await fetch(`${baseUrl}/api/license/redeem`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Cookie': cookieHeader },
+    body: JSON.stringify({ keyCode: proKey.key_code })
+  });
+
+  // 2. Create 3-page PDF
+  const pdfDoc = await PDFDocument.create();
+  for (let i = 1; i <= 3; i++) {
+    pdfDoc.addPage([595, 842]);
+  }
+  const pdfBytes = await pdfDoc.save();
+
+  // 3. Create Sequential Room with 3 Signers
+  const signers = [
+    { name: 'Alice Executive', email: 'alice@seqtest.com', targetPage: 1 },
+    { name: 'Bob Legal', email: 'bob@seqtest.com', targetPage: 2 },
+    { name: 'Charlie Finance', email: 'charlie@seqtest.com', targetPage: 3 }
+  ];
+
+  const formData = new FormData();
+  formData.append('pdf', new Blob([pdfBytes], { type: 'application/pdf' }), 'TriParty_Agreement.pdf');
+  formData.append('title', 'Tri-Party Service Agreement');
+  formData.append('isSequential', 'true');
+  formData.append('signers', JSON.stringify(signers));
+
+  const createRoomRes = await fetch(`${baseUrl}/api/rooms`, {
+    method: 'POST',
+    headers: { 'Cookie': cookieHeader },
+    body: formData
+  });
+
+  assert.equal(createRoomRes.status, 200);
+  const createRoomData = await createRoomRes.json();
+  assert.equal(createRoomData.success, true);
+  const roomId = createRoomData.roomId;
+  const adminKey = createRoomData.adminKey;
+
+  // 4. Query Room metadata as admin
+  const roomRes = await fetch(`${baseUrl}/api/rooms/${roomId}?key=${adminKey}`);
+  assert.equal(roomRes.status, 200);
+  const roomInfo = await roomRes.json();
+  assert.equal(roomInfo.isSequential, true);
+  assert.equal(roomInfo.currentStep, 1);
+  assert.equal(roomInfo.signers.length, 3);
+
+  const aliceToken = roomInfo.signers[0].token;
+  const bobToken = roomInfo.signers[1].token;
+  const charlieToken = roomInfo.signers[2].token;
+
+  assert.ok(aliceToken && aliceToken.startsWith('stok_'));
+  assert.ok(bobToken && bobToken.startsWith('stok_'));
+  assert.ok(charlieToken && charlieToken.startsWith('stok_'));
+
+  // 5. Test Out-of-Order Gating: Charlie (Step 3) checks session during Step 1
+  const charlieSessionRes = await fetch(`${baseUrl}/api/rooms/${roomId}/signer-session?token=${charlieToken}`);
+  const charlieSession = await charlieSessionRes.json();
+  assert.equal(charlieSession.canSign, false);
+  assert.equal(charlieSession.status, 'waiting_previous');
+  assert.equal(charlieSession.currentStep, 1);
+
+  // Bob (Step 2) attempts to submit signature early -> Must be rejected
+  const dummySigData = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const earlySigRes = await fetch(`${baseUrl}/api/rooms/${roomId}/signatures`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      signerName: 'Bob Legal',
+      page: 2,
+      xRatio: 0.2,
+      yRatio: 0.8,
+      widthRatio: 0.25,
+      heightRatio: 0.08,
+      signatureData: dummySigData,
+      token: bobToken
+    })
+  });
+  assert.equal(earlySigRes.status, 403);
+
+  // 6. STEP 1: Alice (Active Turn) signs and hands off
+  const aliceSessionRes = await fetch(`${baseUrl}/api/rooms/${roomId}/signer-session?token=${aliceToken}`);
+  const aliceSession = await aliceSessionRes.json();
+  assert.equal(aliceSession.canSign, true);
+  assert.equal(aliceSession.myStep, 1);
+  assert.equal(aliceSession.totalSteps, 3);
+
+  const aliceSigRes = await fetch(`${baseUrl}/api/rooms/${roomId}/signatures`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      signerName: 'Alice Executive',
+      signerTitle: 'CEO',
+      page: 1,
+      xRatio: 0.2,
+      yRatio: 0.8,
+      widthRatio: 0.25,
+      heightRatio: 0.08,
+      signatureData: dummySigData,
+      token: aliceToken
+    })
+  });
+  assert.equal(aliceSigRes.status, 200);
+
+  // Alice completes step 1
+  const aliceCompleteRes = await fetch(`${baseUrl}/api/rooms/${roomId}/complete-step`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: aliceToken })
+  });
+  assert.equal(aliceCompleteRes.status, 200);
+  const aliceCompleteData = await aliceCompleteRes.json();
+  assert.equal(aliceCompleteData.allCompleted, false);
+  assert.equal(aliceCompleteData.nextStep, 2);
+
+  // 7. STEP 2: Bob (Active Turn) signs and hands off
+  const aliceRecheckSession = await (await fetch(`${baseUrl}/api/rooms/${roomId}/signer-session?token=${aliceToken}`)).json();
+  assert.equal(aliceRecheckSession.canSign, false);
+  assert.equal(aliceRecheckSession.status, 'signed');
+
+  const bobSession = await (await fetch(`${baseUrl}/api/rooms/${roomId}/signer-session?token=${bobToken}`)).json();
+  assert.equal(bobSession.canSign, true);
+  assert.equal(bobSession.myStep, 2);
+
+  const bobSigRes = await fetch(`${baseUrl}/api/rooms/${roomId}/signatures`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      signerName: 'Bob Legal',
+      signerTitle: 'General Counsel',
+      page: 2,
+      xRatio: 0.2,
+      yRatio: 0.8,
+      widthRatio: 0.25,
+      heightRatio: 0.08,
+      signatureData: dummySigData,
+      token: bobToken
+    })
+  });
+  assert.equal(bobSigRes.status, 200);
+
+  // Bob completes step 2
+  const bobCompleteRes = await fetch(`${baseUrl}/api/rooms/${roomId}/complete-step`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: bobToken })
+  });
+  assert.equal(bobCompleteRes.status, 200);
+  const bobCompleteData = await bobCompleteRes.json();
+  assert.equal(bobCompleteData.allCompleted, false);
+  assert.equal(bobCompleteData.nextStep, 3);
+
+  // 8. STEP 3: Charlie (Final Signer) signs and completes -> Auto-Seals!
+  const charlieSessionFinal = await (await fetch(`${baseUrl}/api/rooms/${roomId}/signer-session?token=${charlieToken}`)).json();
+  assert.equal(charlieSessionFinal.canSign, true);
+  assert.equal(charlieSessionFinal.myStep, 3);
+
+  const charlieSigRes = await fetch(`${baseUrl}/api/rooms/${roomId}/signatures`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      signerName: 'Charlie Finance',
+      signerTitle: 'CFO',
+      page: 3,
+      xRatio: 0.2,
+      yRatio: 0.8,
+      widthRatio: 0.25,
+      heightRatio: 0.08,
+      signatureData: dummySigData,
+      token: charlieToken
+    })
+  });
+  assert.equal(charlieSigRes.status, 200);
+
+  // Charlie completes final step -> triggers auto-finalize and seals document!
+  const charlieCompleteRes = await fetch(`${baseUrl}/api/rooms/${roomId}/complete-step`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: charlieToken })
+  });
+  assert.equal(charlieCompleteRes.status, 200);
+  const charlieCompleteData = await charlieCompleteRes.json();
+  assert.equal(charlieCompleteData.allCompleted, true);
+  assert.ok(charlieCompleteData.downloadUrl);
+
+  // Verify room is sealed and downloadable
+  const finalizedRoomRes = await fetch(`${baseUrl}/api/rooms/${roomId}?key=${adminKey}`);
+  const finalizedRoomData = await finalizedRoomRes.json();
+  assert.equal(finalizedRoomData.isFinalized, true);
+
+  const downloadRes = await fetch(`${baseUrl}/api/rooms/${roomId}/download`);
+  assert.equal(downloadRes.status, 200);
+  assert.equal(downloadRes.headers.get('content-type'), 'application/pdf');
+
+  // Cleanup room directory
+  const roomDir = path.join(UPLOADS_DIR, roomId);
+  if (fs.existsSync(roomDir)) fs.rmSync(roomDir, { recursive: true, force: true });
+  RoomModel.delete(roomId);
+});
+
 

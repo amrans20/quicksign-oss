@@ -97,6 +97,44 @@
           <div class="form-hint">Leave blank to start at Page 1, or enter a page number for signers to jump directly to.</div>
         </div>
 
+        <!-- Sequential Signing & Step-by-Step Email Notification Toggle -->
+        <div class="form-group" id="sequentialGroup" style="display: none; margin-top: 1.25rem;">
+          <div class="sequential-toggle-box">
+            <label style="display: flex; align-items: flex-start; gap: 0.75rem; cursor: pointer; user-select: none; margin-bottom: 0;">
+              <input type="checkbox" id="chkSequential" style="width: 18px; height: 18px; margin-top: 2px; accent-color: var(--primary); cursor: pointer;">
+              <div>
+                <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem;">
+                  <span>🔀 Require Sequential Signing &amp; Email Notifications</span>
+                </div>
+                <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.25rem; line-height: 1.45;">
+                  Signers will be invited step-by-step. Each person receives an email with their private signing link only after the previous person has signed.
+                </div>
+              </div>
+            </label>
+          </div>
+
+          <!-- Dynamic Signer Roster Builder -->
+          <div id="signerRosterContainer" style="display: none; margin-top: 0.85rem;" class="signer-roster-box">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+              <div style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
+                <span>📋 Signer Sequence</span>
+                <span class="signer-counter-pill" id="signerCountBadge">3 / 10 Signers</span>
+              </div>
+            </div>
+
+            <div id="signerRowsList" style="display: flex; flex-direction: column; gap: 0.65rem;">
+              <!-- Rendered dynamically by host.js -->
+            </div>
+
+            <div style="margin-top: 0.85rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnAddSignerRow" style="font-weight: 600;">
+                <span>+ Add Another Signer</span>
+              </button>
+              <span style="font-size: 0.75rem; color: var(--text-muted);" id="signerLimitHint">Free accounts support up to 10 signers</span>
+            </div>
+          </div>
+        </div>
+
         <!-- Upload Progress Indicator -->
         <div class="progress-container" id="uploadProgressContainer">
           <div class="progress-status">
@@ -346,6 +384,8 @@
         </div>
       </form>
     </div>
+  </div>
+
   <!-- Direct Self-Sign Transition Modal -->
   <div class="modal-backdrop" id="selfSignTransitionModal">
     <div class="modal-box" style="text-align: center; max-width: 380px; padding: 2.25rem 1.5rem;">
