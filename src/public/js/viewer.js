@@ -521,7 +521,51 @@
     return bestPage;
   }
 
+  function lockSignerSessionToCompleted() {
+    if (signerSession) {
+      signerSession.canSign = false;
+      signerSession.status = 'signed';
+    }
+    if (btnOpenSignModal) btnOpenSignModal.style.display = 'none';
+    if (btnFinishHandOff) btnFinishHandOff.style.display = 'none';
+    if (placementGuideText) placementGuideText.style.display = 'none';
+    if (scaleControls) scaleControls.style.display = 'none';
+    if (btnCancelPlacement) btnCancelPlacement.style.display = 'none';
+    if (btnConfirmPlacement) btnConfirmPlacement.style.display = 'none';
+
+    if (currentPlacement && currentPlacement.element) {
+      currentPlacement.element.remove();
+      currentPlacement = null;
+    }
+
+    if (signerStepBadge && signerSession) {
+      signerStepBadge.textContent = `Step ${signerSession.myStep} of ${signerSession.totalSteps} (✓ Completed)`;
+      signerStepBadge.style.background = 'rgba(16, 185, 129, 0.2)';
+      signerStepBadge.style.color = '#6ee7b7';
+      signerStepBadge.style.borderColor = 'rgba(16, 185, 129, 0.4)';
+      signerStepBadge.style.display = 'inline-flex';
+    }
+
+    const signerActionBar = document.getElementById('signerActionBar');
+    if (signerActionBar) {
+      let completedNotice = document.getElementById('signerCompletedNotice');
+      if (!completedNotice) {
+        completedNotice = document.createElement('div');
+        completedNotice.id = 'signerCompletedNotice';
+        completedNotice.style.cssText = 'color: #10b981; font-weight: 700; font-size: 0.92rem; display: flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.8rem; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 9999px;';
+        completedNotice.innerHTML = '<span>✓ Your signature is saved and locked (Read-Only)</span>';
+        signerActionBar.appendChild(completedNotice);
+      } else {
+        completedNotice.style.display = 'flex';
+      }
+    }
+  }
+
   function resetActionBarToDefault(buttonText = null) {
+    if (signerSession && (!signerSession.canSign || signerSession.status === 'signed')) {
+      lockSignerSessionToCompleted();
+      return;
+    }
     const text = buttonText || (hasSignedOnce ? '✍️ Add Another Signature' : '✍️ Add My Signature');
     if (btnOpenSignModal) {
       btnOpenSignModal.style.display = 'inline-flex';
@@ -552,6 +596,10 @@
   }
 
   function startPlacement(sigResult) {
+    if (signerSession && (!signerSession.canSign || signerSession.status === 'signed')) {
+      showToast('You have already completed and locked your signatures for this document.');
+      return;
+    }
     const hasTarget = roomData.targetPage && Number(roomData.targetPage) > 0 && Number(roomData.targetPage) <= pdfDoc.numPages;
     const defaultPage = hasTarget ? Number(roomData.targetPage) : getCurrentVisiblePage();
 
@@ -657,6 +705,7 @@
   }
 
   function handleOverlayClick(e, pageNum) {
+    if (signerSession && (!signerSession.canSign || signerSession.status === 'signed')) return;
     if (!currentPlacement || !currentPlacement.element) return;
     if (e.target.closest('.active-placement-chip') || e.target.closest('.chip-handle')) return;
 
@@ -936,8 +985,8 @@
 
         if (handOffModal) handOffModal.classList.remove('active');
 
-        if (btnFinishHandOff) btnFinishHandOff.style.display = 'none';
-        if (btnOpenSignModal) btnOpenSignModal.style.display = 'none';
+        // Immediately lock session locally to completed/read-only mode
+        lockSignerSessionToCompleted();
 
         showToast(data.message || '🎉 Your turn is complete!');
 
