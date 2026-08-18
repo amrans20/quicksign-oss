@@ -1,8 +1,8 @@
-# 📋 QuickSignPDF — Complete Project Knowledge & Architecture Guide (`v1.0.5`)
+# 📋 QuickSignPDF — Complete Project Knowledge & Architecture Guide (`v1.0.8`)
 
 > **Primary Audience:** AI Agents & Developers working on this codebase in future sessions.  
 > **Repository Name:** `QuickSignPDF` (`onlinesignature`)  
-> **Current Version:** `v1.0.5` (Git Tags: [`v1.0.3`](https://github.com/amrans20/quicksign/releases/tag/v1.0.3), `v1.0.4`, `v1.0.5`, Branch: `main`)  
+> **Current Version:** `v1.0.8` (Git Tags: `v1.0.6`, `v1.0.7`, `v1.0.8`, Branch: `main`)  
 > **Local Workspace:** `d:\Downloads\chrome\sidehustle\onlinesignature`  
 > **Target Ubuntu Server:** `/opt/quicksign`  
 > **Daemon Supervisor:** `scripts/quicksign_web_wrapper.sh`  
@@ -146,10 +146,12 @@ CREATE TABLE IF NOT EXISTS rooms (
   title TEXT NOT NULL,
   original_filename TEXT NOT NULL,
   file_path TEXT NOT NULL,
-  target_page INTEGER NOT NULL DEFAULT 1,
+  target_page INTEGER,
   total_pages INTEGER NOT NULL DEFAULT 1,
   admin_key TEXT NOT NULL,
   is_finalized INTEGER NOT NULL DEFAULT 0,
+  host_user_id TEXT,
+  expires_at TEXT,
   created_at TEXT NOT NULL
 );
 

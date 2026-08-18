@@ -140,6 +140,15 @@ async function fetchRoomState() {
       chipTargetPage.textContent = data.targetPage ? `🎯 Target: Page ${data.targetPage}` : '🎯 All Pages (Starts on Page 1)';
     }
 
+    if (data.expiresAt) {
+      const chipExpiry = document.getElementById('chipExpiry');
+      if (chipExpiry) {
+        const expDate = new Date(data.expiresAt);
+        chipExpiry.textContent = `⏳ Available until ${expDate.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}`;
+        chipExpiry.style.display = 'inline-flex';
+      }
+    }
+
     if (data.createdAt && roomCreatedTime) {
       const createdDate = new Date(data.createdAt);
       roomCreatedTime.textContent = `Created ${createdDate.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}`;

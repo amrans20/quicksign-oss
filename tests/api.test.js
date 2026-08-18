@@ -163,4 +163,85 @@ test('Direct Self-Sign: PdfService.stampPdfBuffer stamps multi-page signatures i
   assert.equal(loadedPdf.getPageCount(), 3);
 });
 
+test('Ephemeral Auto-Purge Lifecycle: 3-Day Free / 14-Day Pro calculation and purgeExpiredRooms', async () => {
+  const roomIdFree = 'room_free_exp_' + Date.now();
+  const roomDirFree = path.join(UPLOADS_DIR, roomIdFree);
+  fs.mkdirSync(roomDirFree, { recursive: true });
+  fs.writeFileSync(path.join(roomDirFree, 'source.pdf'), 'dummy pdf');
+
+  const now = new Date();
+
+  // 1. Free Room creates ~3-day expiration (72h)
+  const freeRoom = RoomModel.create({
+    id: roomIdFree,
+    title: 'Free Expiring Room',
+    originalFilename: 'free.pdf',
+    filePath: path.join(roomDirFree, 'source.pdf'),
+    targetPage: 1,
+    totalPages: 1,
+    adminKey: 'adm_free',
+    isPro: false,
+    createdAt: now.toISOString()
+  });
+
+  const freeExpiry = new Date(freeRoom.expires_at);
+  const diffDaysFree = (freeExpiry.getTime() - now.getTime()) / (24 * 60 * 60 * 1000);
+  assert.ok(diffDaysFree >= 2.9 && diffDaysFree <= 3.1, 'Free room expires in ~3 days');
+
+  // 2. Pro Room creates ~14-day expiration
+  const roomIdPro = 'room_pro_exp_' + Date.now();
+  const roomDirPro = path.join(UPLOADS_DIR, roomIdPro);
+  fs.mkdirSync(roomDirPro, { recursive: true });
+  fs.writeFileSync(path.join(roomDirPro, 'source.pdf'), 'dummy pro pdf');
+
+  const proRoom = RoomModel.create({
+    id: roomIdPro,
+    title: 'Pro Expiring Room',
+    originalFilename: 'pro.pdf',
+    filePath: path.join(roomDirPro, 'source.pdf'),
+    targetPage: 1,
+    totalPages: 1,
+    adminKey: 'adm_pro',
+    isPro: true,
+    createdAt: now.toISOString()
+  });
+
+  const proExpiry = new Date(proRoom.expires_at);
+  const diffDaysPro = (proExpiry.getTime() - now.getTime()) / (24 * 60 * 60 * 1000);
+  assert.ok(diffDaysPro >= 13.9 && diffDaysPro <= 14.1, 'Pro room expires in ~14 days');
+
+  // 3. Expired Room creation and purge
+  const expiredRoomId = 'room_past_exp_' + Date.now();
+  const expiredRoomDir = path.join(UPLOADS_DIR, expiredRoomId);
+  fs.mkdirSync(expiredRoomDir, { recursive: true });
+  fs.writeFileSync(path.join(expiredRoomDir, 'source.pdf'), 'dummy past pdf');
+
+  const pastDate = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString();
+  RoomModel.create({
+    id: expiredRoomId,
+    title: 'Past Expired Room',
+    originalFilename: 'past.pdf',
+    filePath: path.join(expiredRoomDir, 'source.pdf'),
+    targetPage: 1,
+    totalPages: 1,
+    adminKey: 'adm_past',
+    expiresAt: pastDate,
+    createdAt: pastDate
+  });
+
+  const expiredList = RoomModel.getExpiredRooms();
+  assert.ok(expiredList.some(r => r.id === expiredRoomId), 'Identifies expired room');
+
+  const purged = RoomModel.purgeExpiredRooms();
+  assert.ok(purged.some(r => r.id === expiredRoomId), 'Purges expired room from DB');
+  assert.equal(RoomModel.getById(expiredRoomId), undefined, 'Purged room no longer in DB');
+
+  // Cleanup test directories
+  if (fs.existsSync(roomDirFree)) fs.rmSync(roomDirFree, { recursive: true, force: true });
+  if (fs.existsSync(roomDirPro)) fs.rmSync(roomDirPro, { recursive: true, force: true });
+  if (fs.existsSync(expiredRoomDir)) fs.rmSync(expiredRoomDir, { recursive: true, force: true });
+  RoomModel.delete(roomIdFree);
+  RoomModel.delete(roomIdPro);
+});
+
 

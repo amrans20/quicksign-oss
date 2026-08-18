@@ -3,6 +3,26 @@
 All notable changes to **QuickSign** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.8] - 2026-08-18
+
+### Added
+- **Ephemeral Auto-Purge Lifecycle Engine:**
+  - Automated document room retention policies: Free-tier starter rooms are auto-purged **72 hours (3 days)** after creation; Pro-tier rooms are auto-purged **14 days** after creation.
+  - Background Janitor Service (`runJanitorCleanup`) running on server startup and every 30 minutes, recursively deleting expired physical directories (`uploads/room_<id>/`) and cascading database records to prevent disk exhaustion.
+  - Roster cleanliness: Expired rooms are automatically pruned from the host's dashboard roster, maintaining an uncluttered interface while preserving the host's lifetime quota count.
+- **Graceful Expired Room Error Handling (HTTP 410 Gone):**
+  - REST endpoints (`GET /api/rooms/:id`, `POST /api/rooms/:id/signatures`, `POST /api/rooms/:id/finalize`, `GET /api/rooms/:id/pdf`, `GET /api/rooms/:id/download`) return HTTP 410 Gone with: `"This signing room has reached its retention limit and all associated documents were permanently deleted."`
+  - Browser page routes (`/sign/:id` and `/manage/:id`) render a dedicated, clean card with the exact expired notice and a `"🏠 Back to QuickSign Home"` button.
+- **Document Overview Availability Badge (`manage.html`, `manage.js`):**
+  - Added a calm, static metadata chip displaying the exact expiration deadline (e.g. `⏳ Available until Aug 21, 2026`) without noisy real-time ticking timers.
+
+### Changed
+- **Pricing Modal Copy Polish (`index.html`, `manage.html`):**
+  - Removed misleading `"Permanent Document Room Storage"` claim from the Pro feature list for high transparency and trust.
+  - Cleaned up features stack to focus on 3 core pillars: Unlimited Document Rooms, Unlimited Parallel Signers, and Multi-Page Vector Signature Stamping.
+
+---
+
 ## [1.0.7] - 2026-08-18
 
 ### Added

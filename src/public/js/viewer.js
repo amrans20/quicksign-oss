@@ -90,7 +90,11 @@
     try {
       // 1. Fetch Room metadata
       const res = await fetch(`/api/rooms/${roomId}`);
-      if (!res.ok) throw new Error('Failed to load room details');
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        const msg = errJson.error || 'Failed to load room details';
+        throw new Error(msg);
+      }
       roomData = await res.json();
 
       docTitleEl.textContent = `${roomData.title} (${roomData.totalPages} pages)`;
@@ -124,7 +128,12 @@
 
     } catch (err) {
       console.error('Init error:', err);
-      pdfContainer.innerHTML = `<div style="color: #f87171; text-align: center; margin-top: 3rem;">Error loading document: ${err.message}</div>`;
+      pdfContainer.innerHTML = `<div style="max-width: 480px; margin: 4rem auto; text-align: center; padding: 2rem; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">
+        <div style="font-size: 2.5rem; margin-bottom: 1rem;">🔒</div>
+        <div style="font-size: 1.25rem; font-weight: 700; color: #0f172a; margin-bottom: 0.75rem;">Document Unavailable</div>
+        <div style="font-size: 0.95rem; color: #475569; line-height: 1.6; margin-bottom: 1.5rem;">${escapeHtml(err.message)}</div>
+        <a href="/" class="btn btn-primary" style="text-decoration: none; display: inline-flex; justify-content: center; font-weight: 700; padding: 0.75rem 1.5rem;">🏠 Back to QuickSign Home</a>
+      </div>`;
     }
   }
 

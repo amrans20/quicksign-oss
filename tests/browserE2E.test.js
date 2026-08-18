@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url';
 import { PDFDocument } from 'pdf-lib';
 import app from '../src/server.js';
 import { UPLOADS_DIR } from '../src/config.js';
-import { db } from '../src/database.js';
+import { db, RoomModel } from '../src/database.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -323,5 +323,56 @@ test('Browser Test 3: Direct Self-Signing Studio & Ephemeral API Stamping', asyn
 
   const verifiedDoc = await PDFDocument.load(stampedBytes);
   assert.equal(verifiedDoc.getPageCount(), 2, 'Stamped PDF maintains all 2 pages');
+});
+
+test('Browser Test 4: Pricing Modal & Expired Room HTTP 410 Handling', async () => {
+  // 1. Check Pricing Modal does NOT contain "Permanent Document Room Storage"
+  const homeRes = await fetch(`${baseUrl}/`);
+  const homeHtml = await homeRes.text();
+  assert.ok(!homeHtml.includes('Permanent Document Room Storage'), 'Home pricing modal removes permanent storage wording');
+
+  // 2. Create an expired room directly in DB
+  const expiredRoomId = 'room_e2e_exp_' + Date.now();
+  const expiredRoomDir = path.join(UPLOADS_DIR, expiredRoomId);
+  fs.mkdirSync(expiredRoomDir, { recursive: true });
+  fs.writeFileSync(path.join(expiredRoomDir, 'source.pdf'), 'expired pdf content');
+
+  const pastDate = new Date(Date.now() - 3600 * 1000).toISOString(); // 1 hour ago
+  RoomModel.create({
+    id: expiredRoomId,
+    title: 'E2E Expired Contract',
+    originalFilename: 'expired.pdf',
+    filePath: path.join(expiredRoomDir, 'source.pdf'),
+    targetPage: 1,
+    totalPages: 1,
+    adminKey: 'adm_e2e_exp',
+    expiresAt: pastDate,
+    createdAt: pastDate
+  });
+
+  // 3. Verify API endpoint GET /api/rooms/:id returns HTTP 410 with the exact message
+  const apiRes = await fetch(`${baseUrl}/api/rooms/${expiredRoomId}`);
+  assert.equal(apiRes.status, 410);
+  const apiData = await apiRes.json();
+  assert.equal(apiData.error, 'This signing room has reached its retention limit and all associated documents were permanently deleted.');
+
+  // 4. Verify Browser URL /sign/:id returns HTTP 410 with the clean expired card
+  const signRes = await fetch(`${baseUrl}/sign/${expiredRoomId}`);
+  assert.equal(signRes.status, 410);
+  const signHtml = await signRes.text();
+  assert.ok(signHtml.includes('Room Expired'));
+  assert.ok(signHtml.includes('This signing room has reached its retention limit and all associated documents were permanently deleted.'));
+  assert.ok(signHtml.includes('Back to QuickSign Home'));
+
+  // 5. Verify Browser URL /manage/:id returns HTTP 410 with the clean expired card
+  const manageRes = await fetch(`${baseUrl}/manage/${expiredRoomId}`);
+  assert.equal(manageRes.status, 410);
+  const manageHtml = await manageRes.text();
+  assert.ok(manageHtml.includes('Room Expired'));
+  assert.ok(manageHtml.includes('This signing room has reached its retention limit and all associated documents were permanently deleted.'));
+
+  // Cleanup
+  if (fs.existsSync(expiredRoomDir)) fs.rmSync(expiredRoomDir, { recursive: true, force: true });
+  RoomModel.delete(expiredRoomId);
 });
 

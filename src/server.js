@@ -31,6 +31,68 @@ export function getClientIp(req) {
   );
 }
 
+export const EXPIRED_ROOM_ERROR = 'This signing room has reached its retention limit and all associated documents were permanently deleted.';
+
+export function isRoomExpired(room) {
+  if (!room) return false;
+  if (room.expires_at && new Date(room.expires_at) <= new Date()) {
+    return true;
+  }
+  return false;
+}
+
+export function renderExpiredRoomHtml() {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Room Expired • QuickSignPDF</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    body { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 1.5rem; background: var(--bg-muted); margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .expired-card { max-width: 480px; width: 100%; background: #ffffff; border-radius: var(--radius-lg); border: 1px solid var(--border); padding: 2.5rem 2rem; text-align: center; box-shadow: var(--shadow-md); }
+    .expired-icon { font-size: 3rem; margin-bottom: 1rem; }
+    .expired-title { font-size: 1.35rem; font-weight: 800; color: var(--text-primary); margin-bottom: 0.75rem; }
+    .expired-desc { font-size: 0.95rem; color: var(--text-secondary); line-height: 1.6; margin-bottom: 1.75rem; }
+  </style>
+</head>
+<body>
+  <div class="expired-card">
+    <div class="expired-icon">🔒</div>
+    <div class="expired-title">Room Expired</div>
+    <div class="expired-desc">This signing room has reached its retention limit and all associated documents were permanently deleted.</div>
+    <a href="/" class="btn btn-primary btn-block" style="text-decoration: none; justify-content: center; font-weight: 700;">🏠 Back to QuickSign Home</a>
+  </div>
+</body>
+</html>`;
+}
+
+export function runJanitorCleanup() {
+  try {
+    const expiredRooms = RoomModel.purgeExpiredRooms();
+    if (expiredRooms && expiredRooms.length > 0) {
+      for (const room of expiredRooms) {
+        if (room.file_path) {
+          const roomDir = path.dirname(room.file_path);
+          if (fs.existsSync(roomDir)) {
+            fs.rmSync(roomDir, { recursive: true, force: true });
+          }
+        }
+      }
+      console.log(`[QuickSign Janitor] 🧹 Auto-purged ${expiredRooms.length} expired signing room(s) from disk and database.`);
+    }
+  } catch (err) {
+    console.error('[QuickSign Janitor] ⚠️ Auto-purge error:', err);
+  }
+}
+
+// Start auto-purge janitor on server startup and schedule periodic 30-min cleanup
+runJanitorCleanup();
+const JANITOR_INTERVAL_MS = 30 * 60 * 1000;
+const janitorTimer = setInterval(runJanitorCleanup, JANITOR_INTERVAL_MS);
+if (janitorTimer.unref) janitorTimer.unref();
+
 // In-Memory IP Rate Limiter for Failed Logins
 export const ipLoginAttempts = new Map(); // ip -> { failedCount: number, lockedUntil: number }
 export const MAX_LOGIN_ATTEMPTS = 10;
@@ -574,6 +636,7 @@ app.post('/api/rooms', upload.single('pdf'), async (req, res) => {
       totalPages,
       adminKey,
       hostUserId: req.user.id,
+      isPro,
       createdAt
     });
 
@@ -593,6 +656,7 @@ app.post('/api/rooms', upload.single('pdf'), async (req, res) => {
       targetPage: room.target_page,
       totalPages: room.total_pages,
       adminKey: room.admin_key,
+      expiresAt: room.expires_at,
       shareUrl: `${baseUrl}/sign/${room.id}`,
       manageUrl: `${baseUrl}/manage/${room.id}?key=${room.admin_key}`
     });
@@ -624,6 +688,7 @@ app.get('/api/rooms/my-rooms', (req, res) => {
       isFinalized: Boolean(r.is_finalized),
       signatureCount: r.signature_count || 0,
       createdAt: r.created_at,
+      expiresAt: r.expires_at,
       shareUrl: `${baseUrl}/sign/${r.id}`,
       manageUrl: `${baseUrl}/manage/${r.id}?key=${r.admin_key}`,
       downloadUrl: r.is_finalized ? `${baseUrl}/api/rooms/${r.id}/download` : null
@@ -675,6 +740,10 @@ app.get('/api/rooms/:id', (req, res) => {
   if (!room) {
     return res.status(404).json({ error: 'Signing room not found' });
   }
+  if (isRoomExpired(room)) {
+    runJanitorCleanup();
+    return res.status(410).json({ error: EXPIRED_ROOM_ERROR });
+  }
 
   const signatures = SignatureModel.getByRoomId(room.id);
   const baseUrl = getPublicBaseUrl(req);
@@ -687,6 +756,7 @@ app.get('/api/rooms/:id', (req, res) => {
     totalPages: room.total_pages,
     isFinalized: Boolean(room.is_finalized),
     createdAt: room.created_at,
+    expiresAt: room.expires_at,
     signatures: signatures.map(s => ({
       id: s.id,
       signerName: s.signer_name || 'Signer',
@@ -713,6 +783,11 @@ app.post('/api/rooms/:id/signatures', (req, res) => {
   if (!room) {
     console.warn(`[QuickSign API] ⚠️ Signature rejected: Room ${req.params.id} not found`);
     return res.status(404).json({ error: 'Signing room not found' });
+  }
+  if (isRoomExpired(room)) {
+    runJanitorCleanup();
+    console.warn(`[QuickSign API] ⚠️ Signature rejected: Room ${req.params.id} has expired`);
+    return res.status(410).json({ error: EXPIRED_ROOM_ERROR });
   }
 
   if (room.is_finalized) {
@@ -774,6 +849,11 @@ app.get('/api/rooms/:id/pdf', (req, res) => {
     console.warn(`[QuickSign API] ⚠️ PDF stream request: Room ${req.params.id} or file not found`);
     return res.status(404).json({ error: 'PDF file not found' });
   }
+  if (isRoomExpired(room)) {
+    runJanitorCleanup();
+    console.warn(`[QuickSign API] ⚠️ PDF stream request: Room ${req.params.id} has expired`);
+    return res.status(410).json({ error: EXPIRED_ROOM_ERROR });
+  }
   res.setHeader('Content-Type', 'application/pdf');
   res.sendFile(path.resolve(room.file_path));
 });
@@ -785,6 +865,10 @@ app.post('/api/rooms/:id/finalize', async (req, res) => {
   const room = RoomModel.getById(req.params.id);
   if (!room) {
     return res.status(404).json({ error: 'Signing room not found' });
+  }
+  if (isRoomExpired(room)) {
+    runJanitorCleanup();
+    return res.status(410).json({ error: EXPIRED_ROOM_ERROR });
   }
 
   const key = req.query.key || req.body.key;
@@ -822,6 +906,10 @@ app.get('/api/rooms/:id/download', (req, res) => {
   const room = RoomModel.getById(req.params.id);
   if (!room) {
     return res.status(404).json({ error: 'Signing room not found' });
+  }
+  if (isRoomExpired(room)) {
+    runJanitorCleanup();
+    return res.status(410).json({ error: EXPIRED_ROOM_ERROR });
   }
 
   const roomDir = path.dirname(room.file_path);
@@ -889,10 +977,20 @@ app.get('/self-sign', (req, res) => {
 });
 
 app.get('/sign/:id', (req, res) => {
+  const room = RoomModel.getById(req.params.id);
+  if (!room || isRoomExpired(room)) {
+    if (room && isRoomExpired(room)) runJanitorCleanup();
+    return res.status(410).send(renderExpiredRoomHtml());
+  }
   res.sendFile(path.join(PUBLIC_DIR, 'sign.html'));
 });
 
 app.get('/manage/:id', (req, res) => {
+  const room = RoomModel.getById(req.params.id);
+  if (!room || isRoomExpired(room)) {
+    if (room && isRoomExpired(room)) runJanitorCleanup();
+    return res.status(410).send(renderExpiredRoomHtml());
+  }
   res.sendFile(path.join(PUBLIC_DIR, 'manage.html'));
 });
 

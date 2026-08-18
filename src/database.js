@@ -21,6 +21,7 @@ db.exec(`
     admin_key TEXT NOT NULL,
     is_finalized INTEGER NOT NULL DEFAULT 0,
     host_user_id TEXT,
+    expires_at TEXT,
     created_at TEXT NOT NULL
   );
 
@@ -123,6 +124,10 @@ try {
 } catch (e) {}
 
 try {
+  db.exec(`ALTER TABLE rooms ADD COLUMN expires_at TEXT;`);
+} catch (e) {}
+
+try {
   db.exec(`ALTER TABLE users ADD COLUMN saved_signatures TEXT;`);
 } catch (e) {}
 
@@ -130,20 +135,32 @@ try {
   db.exec(`CREATE INDEX IF NOT EXISTS idx_rooms_host_user_id ON rooms(host_user_id);`);
 } catch (e) {}
 
+try {
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_rooms_expires_at ON rooms(expires_at);`);
+} catch (e) {}
+
 export const RoomModel = {
   create(room) {
     const stmt = db.prepare(`
-      INSERT INTO rooms (id, title, original_filename, file_path, target_page, total_pages, admin_key, is_finalized, host_user_id, created_at)
-      VALUES (@id, @title, @originalFilename, @filePath, @targetPage, @totalPages, @adminKey, 0, @hostUserId, @createdAt)
+      INSERT INTO rooms (id, title, original_filename, file_path, target_page, total_pages, admin_key, is_finalized, host_user_id, expires_at, created_at)
+      VALUES (@id, @title, @originalFilename, @filePath, @targetPage, @totalPages, @adminKey, 0, @hostUserId, @expiresAt, @createdAt)
     `);
     const cleanTargetPage = (room.targetPage === null || room.targetPage === undefined || room.targetPage === 0 || isNaN(Number(room.targetPage))) 
       ? null 
       : Number(room.targetPage);
 
+    let expiresAt = room.expiresAt;
+    if (!expiresAt) {
+      const now = new Date(room.createdAt || Date.now());
+      const retentionDays = room.isPro ? 14 : 3;
+      expiresAt = new Date(now.getTime() + retentionDays * 24 * 60 * 60 * 1000).toISOString();
+    }
+
     stmt.run({
       ...room,
       targetPage: cleanTargetPage,
-      hostUserId: room.hostUserId || null
+      hostUserId: room.hostUserId || null,
+      expiresAt
     });
     return this.getById(room.id);
   },
@@ -173,6 +190,27 @@ export const RoomModel = {
   delete(id) {
     const stmt = db.prepare('DELETE FROM rooms WHERE id = ?');
     return stmt.run(id);
+  },
+
+  getExpiredRooms() {
+    const nowIso = new Date().toISOString();
+    const stmt = db.prepare('SELECT * FROM rooms WHERE expires_at IS NOT NULL AND expires_at <= ?');
+    return stmt.all(nowIso);
+  },
+
+  purgeExpiredRooms() {
+    const expiredRooms = this.getExpiredRooms();
+    if (expiredRooms.length === 0) return [];
+
+    const deleteStmt = db.prepare('DELETE FROM rooms WHERE id = ?');
+    const deleteMany = db.transaction((rooms) => {
+      for (const room of rooms) {
+        deleteStmt.run(room.id);
+      }
+    });
+
+    deleteMany(expiredRooms);
+    return expiredRooms;
   }
 };
 
