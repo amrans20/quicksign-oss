@@ -1,12 +1,13 @@
-# 📋 QuickSignPDF — Complete Project Knowledge & Architecture Guide (`v1.0.9`)
+# 📋 QuickSignPDF — Complete Project Knowledge & Architecture Guide (`v1.1.0`)
 
 > **Primary Audience:** AI Agents & Developers working on this codebase in future sessions.  
 > **Repository Name:** `QuickSignPDF` (`onlinesignature`)  
-> **Current Version:** `v1.0.9` (Git Tags: `v1.0.6`, `v1.0.7`, `v1.0.8`, `v1.0.9`, Branch: `main`)  
+> **Current Version:** `v1.1.0` (Git Tags: `v1.0.10`, `v1.1.0`, Branch: `main`, `release/v1.1.0`)  
 > **Local Workspace:** `d:\Downloads\chrome\sidehustle\onlinesignature`  
 > **Target Ubuntu Server:** `/opt/quicksign`  
-> **Daemon Supervisor:** `scripts/quicksign_web_wrapper.sh`  
-> **Founder / Support:** `support@example.com`
+> **Daemon Supervisor:** `scripts/quicksign_web_wrapper.sh` (Log: `~/ssh/quicksign_web_wrapper.log`)  
+> **Process Manager Notice:** **DO NOT USE PM2.** Node is auto-respawned by the shell wrapper daemon.  
+> **Founder / Support:** `support@example.com` | WhatsApp: ``
 
 ---
 
@@ -256,21 +257,26 @@ All 5 core suites must pass (100% success rate):
 ## 10. Ubuntu Server Deployment & Management
 
 - **Target Path on Server:** `/opt/quicksign`
-- **Supervisor Script:** `scripts/quicksign_web_wrapper.sh`
+- **Supervisor Daemon:** `scripts/quicksign_web_wrapper.sh`
+- **Daemon Log File:** `~/ssh/quicksign_web_wrapper.log`
 - **Public URL Log:** `/opt/quicksign/web_app_url.txt`
+- **Process Manager Notice:** **DO NOT USE PM2.** The system relies on the shell wrapper daemon with `flock` and auto-respawn upon process death.
+
+### Standard Production Deployment (One-Liner):
+```bash
+cd /opt/quicksign && git pull origin main && pkill -f "node src/server.js" && tail -f ~/ssh/quicksign_web_wrapper.log
+```
+
+### Instant Rollback (One-Liner):
+```bash
+cd /opt/quicksign && git checkout v1.0.10 && pkill -f "node src/server.js" && tail -f ~/ssh/quicksign_web_wrapper.log
+```
 
 ### Setting up Gmail SMTP in `.env`:
 Create `/opt/quicksign/.env`:
 ```ini
 GMAIL_USER=your_email@gmail.com
 GMAIL_APP_PASSWORD=xxxx xxxx xxxx xxxx
-```
-
-### Restart Routine after Code Changes:
-```bash
-cd /opt/quicksign
-pkill -f "node src/server.js"
-# The wrapper script automatically re-spawns Node with the new code
 ```
 
 ---
