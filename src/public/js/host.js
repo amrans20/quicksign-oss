@@ -937,5 +937,58 @@ btnSubmit.addEventListener('click', () => {
   }
 });
 
+// Direct Self-Sign Action
+const btnDirectSelfSign = document.getElementById('btnDirectSelfSign');
+if (btnDirectSelfSign) {
+  btnDirectSelfSign.addEventListener('click', async () => {
+    if (!selectedFile) {
+      // If no file selected yet, open file selection dialog
+      pdfInput.click();
+      return;
+    }
+
+    try {
+      btnDirectSelfSign.disabled = true;
+      btnDirectSelfSign.innerHTML = '<span>⏳ Opening Signing Studio...</span>';
+      await saveFileToSelfSignStorage(selectedFile);
+      window.location.href = '/self-sign';
+    } catch (err) {
+      console.warn('Direct transfer failed:', err);
+      window.location.href = '/self-sign';
+    }
+  });
+}
+
+function saveFileToSelfSignStorage(file) {
+  return new Promise((resolve, reject) => {
+    try {
+      const req = indexedDB.open('QuickSignSelfSignDB', 1);
+      req.onupgradeneeded = (e) => {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('files')) {
+          db.createObjectStore('files', { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = (e) => {
+        const db = e.target.result;
+        const tx = db.transaction('files', 'readwrite');
+        const store = tx.objectStore('files');
+        store.put({
+          id: 'active_pdf',
+          file: file,
+          filename: file.name,
+          title: (docTitleInput?.value || file.name.replace(/\.pdf$/i, '')).trim(),
+          timestamp: Date.now()
+        });
+        tx.oncomplete = () => resolve();
+        tx.onerror = (err) => reject(err);
+      };
+      req.onerror = (err) => reject(err);
+    } catch (e) {
+      reject(e);
+    }
+  });
+}
+
 // Run initial session check
 checkSession();

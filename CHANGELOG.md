@@ -3,6 +3,29 @@
 All notable changes to **QuickSign** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.7] - 2026-08-18
+
+### Added
+- **Direct Self-Signing Workflow ("⚡ Direct Self-Sign & Download"):**
+  - Added a dedicated direct self-signing button on the Landing Page (`index.html`) below "Create Signing Room" for users who just need to sign a PDF themselves without creating a shared multi-party room.
+  - Open to everyone: Guest visitors (no login required), free-tier accounts, and Pro users.
+  - Dedicated **Self-Sign Studio** (`/self-sign`, `self-sign.html`, `selfSign.js`) featuring crystal-sharp double-buffered Canvas 2D multi-page PDF navigation, zoom HUD controls, and signature placement.
+  - Multi-page signature placement: Users can draw, type, or upload their signature and position multiple signatures across any page of the PDF with full scale and fine-tuning controls.
+  - Instant direct download: Clicking "📥 Download Signed PDF" immediately stamps all signatures via `pdf-lib` and triggers a browser file download.
+  - **Zero Server Retention / Ephemeral Privacy:** PDF buffers and signatures are processed in-memory (`POST /api/self-sign/stamp`), resulting in **0 bytes retained on server disk**.
+  - **Clear Post-Download Dialog:** Clean modal informing the user `"Download in Progress! Your signed document is downloading. You can close this page."` with quick navigation back to `"🏠 Back to QuickSign Home"`.
+
+### Changed
+- **Signer Document Viewer Header Clean-up (`sign.html`, `viewer.js`):**
+  - Removed promotional `"⭐ Pricing"` and `"💬 Contact Support"` buttons from the top bar of the document signer view to eliminate distraction and ensure full signer focus on contracts.
+  - Shortened target page jump indicator: Changed `"Jump to Signature page (page XX)"` to concise `"🎯 Signature Page: XX"`.
+  - Top navigation bar in signer view now exclusively displays the document title, shortened target page badge, and optional user profile state.
+- **Pricing Modal Copy Refinement (`index.html`, `manage.html`):**
+  - Cleaned up obsolete claims from the Pro pricing modal: removed `"Founder Concierge"`, `"3-Slot Permanent Cloud Sync"`, `"Zero OTP Gate on Rooms"`, `"Priority Founder Support"`, and `"High-DPI Vector Export"`.
+  - Focused features stack on core value: Unlimited Document Rooms, Unlimited Signers per Document, Multi-Page Vector Signature Stamping, and Permanent Document Room Storage.
+
+---
+
 ## [1.0.6] - 2026-08-17
 
 ### Added

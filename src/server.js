@@ -835,7 +835,59 @@ app.get('/api/rooms/:id/download', (req, res) => {
   res.download(finalFilePath, downloadFilename);
 });
 
+// Configure multer memory storage for ephemeral self-signing
+const memoryUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 50 * 1024 * 1024 }
+});
+
+/**
+ * Direct Self-Sign & Instant Download (Ephemeral, 0 Disk Footprint)
+ */
+app.post('/api/self-sign/stamp', memoryUpload.single('sourcePdf'), async (req, res) => {
+  try {
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({ error: 'PDF file is required' });
+    }
+
+    let signatures = [];
+    if (req.body.signatures) {
+      try {
+        signatures = typeof req.body.signatures === 'string'
+          ? JSON.parse(req.body.signatures)
+          : req.body.signatures;
+      } catch (e) {
+        return res.status(400).json({ error: 'Invalid signatures format' });
+      }
+    }
+
+    if (!Array.isArray(signatures) || signatures.length === 0) {
+      return res.status(400).json({ error: 'At least one signature is required' });
+    }
+
+    console.log(`[QuickSign Self-Sign] ✍️ Stamping ${signatures.length} signature(s) on ephemeral PDF...`);
+    const stampedPdfBytes = await PdfService.stampPdfBuffer(req.file.buffer, signatures);
+
+    const originalName = req.file.originalname || 'document.pdf';
+    const cleanName = originalName.replace(/\.pdf$/i, '').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const downloadFilename = `Signed_${cleanName}.pdf`;
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${downloadFilename}"`);
+    res.setHeader('Content-Length', stampedPdfBytes.length);
+    res.send(Buffer.from(stampedPdfBytes));
+    console.log(`[QuickSign Self-Sign] ✅ Ephemeral PDF streamed successfully (${(stampedPdfBytes.length / 1024).toFixed(1)} KB) - 0 bytes retained on disk.`);
+  } catch (err) {
+    console.error('[QuickSign Self-Sign] ❌ Stamping error:', err);
+    res.status(500).json({ error: 'Failed to stamp PDF document: ' + err.message });
+  }
+});
+
 // Friendly Page Routing for Clean URLs
+app.get('/self-sign', (req, res) => {
+  res.sendFile(path.join(PUBLIC_DIR, 'self-sign.html'));
+});
+
 app.get('/sign/:id', (req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'sign.html'));
 });

@@ -54,6 +54,9 @@ test('Browser Test 1: Host Landing Page Loads with Assets & Meta', async () => {
   assert.ok(html.includes('id="tierMonthly"') && html.includes('id="tierAnnual"'), 'Must have Monthly and Annual tier buttons');
   assert.ok(html.includes('Annual Pro') && html.includes('Monthly Pass'), 'Must display Annual Pro and Monthly Pass labels');
   assert.ok(html.includes('$20') && html.includes('$25'), 'Must display $20 discounted and $25 strikethrough');
+  assert.ok(!html.includes('Founder Concierge'), 'Must remove Founder Concierge');
+  assert.ok(!html.includes('3-Slot Permanent Cloud Sync'), 'Must remove 3-Slot Permanent Cloud Sync');
+  assert.ok(!html.includes('Zero OTP Gate on Rooms'), 'Must remove Zero OTP Gate on Rooms');
   assert.ok(html.includes('btnBuyProMailto'), 'Must have smart mailto button');
   assert.ok(html.includes('btnCopyFounderEmail'), 'Must have Copy Founder Email button');
   
@@ -142,13 +145,13 @@ test('Browser Test 2: Host Uploads 15-Page PDF & Sets Target Page 12', async () 
   assert.equal(signPageRes.status, 200);
   const signHtml = await signPageRes.text();
   assert.ok(signHtml.includes('support@example.com'), 'Sign page includes founder support email');
-  assert.ok(signHtml.includes('id="btnSignerPricing"'), 'Sign page includes Pricing button in topbar');
-  assert.ok(signHtml.includes('Get Pro Host ($20/yr)'), 'Signer completion dialog offers $20/yr Pro upsell');
+  assert.ok(!signHtml.includes('id="btnSignerPricing"'), 'Sign page header has Pricing button removed for focus');
+  assert.ok(signHtml.includes('View Pro Plans ($20/yr)'), 'Signer completion dialog offers $20/yr Pro upsell');
   assert.ok(signHtml.includes('user-scalable=yes'), 'Signer page viewport allows mobile zoom');
   assert.ok(signHtml.includes('id="zoomHud"'), 'Signer page contains floating Mobile Zoom HUD');
   assert.ok(signHtml.includes('id="btnZoomIn"') && signHtml.includes('id="btnZoomOut"'), 'Zoom HUD has Zoom +/- controls');
   assert.ok(signHtml.includes('id="btnZoomFit"') && signHtml.includes('id="btnZoomFitWidth"'), 'Zoom HUD has Fit & Width buttons');
-  assert.ok(signHtml.includes('Jump to Signature Page'));
+  assert.ok(signHtml.includes('Signature Page:'), 'Sign page contains shortened Signature Page badge');
   assert.ok(signHtml.includes('Your Name (Optional)'), 'Modal has optional name input');
   assert.ok(signHtml.includes('chkShowNamePdf'), 'Modal has show name toggle');
   assert.ok(signHtml.includes('scaleControls'), 'Action bar has scale controls');
@@ -255,3 +258,67 @@ test('Browser Test 2: Host Uploads 15-Page PDF & Sets Target Page 12', async () 
   const testRoomDir = path.join(UPLOADS_DIR, roomData.roomId);
   fs.rmSync(testRoomDir, { recursive: true, force: true });
 });
+
+test('Browser Test 3: Direct Self-Signing Studio & Ephemeral API Stamping', async () => {
+  // 1. Verify /self-sign HTML page loads 200 OK
+  const selfSignPageRes = await fetch(`${baseUrl}/self-sign`);
+  assert.equal(selfSignPageRes.status, 200);
+  const selfSignHtml = await selfSignPageRes.text();
+  assert.ok(selfSignHtml.includes('Self-Sign Studio'), 'Contains Self-Sign Studio title');
+  assert.ok(selfSignHtml.includes('btnDownloadPdf'), 'Contains Download Signed PDF button');
+  assert.ok(selfSignHtml.includes('downloadSuccessModal'), 'Contains Download Success Modal');
+  assert.ok(selfSignHtml.includes('You can close this page'), 'Success dialog mentions You can close this page');
+  assert.ok(selfSignHtml.includes('id="zoomHud"'), 'Contains floating zoom HUD');
+
+  // 2. Generate a 2-page sample PDF
+  const pdfDoc = await PDFDocument.create();
+  pdfDoc.addPage([595, 842]);
+  pdfDoc.addPage([595, 842]);
+  const pdfBytes = await pdfDoc.save();
+
+  // 3. Post to /api/self-sign/stamp via FormData
+  const dummySignaturePng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const signaturesPayload = [
+    {
+      page: 1,
+      xRatio: 0.25,
+      yRatio: 0.75,
+      widthRatio: 0.20,
+      heightRatio: 0.08,
+      signatureDataUrl: dummySignaturePng,
+      signerName: 'Jane DirectSigner',
+      signerTitle: 'Principal',
+      showName: true
+    },
+    {
+      page: 2,
+      xRatio: 0.50,
+      yRatio: 0.80,
+      widthRatio: 0.20,
+      heightRatio: 0.08,
+      signatureDataUrl: dummySignaturePng,
+      signerName: '',
+      showName: false
+    }
+  ];
+
+  const formData = new FormData();
+  formData.append('sourcePdf', new Blob([pdfBytes], { type: 'application/pdf' }), 'Contract_SelfSign.pdf');
+  formData.append('signatures', JSON.stringify(signaturesPayload));
+
+  const stampRes = await fetch(`${baseUrl}/api/self-sign/stamp`, {
+    method: 'POST',
+    body: formData
+  });
+
+  assert.equal(stampRes.status, 200);
+  assert.equal(stampRes.headers.get('content-type'), 'application/pdf');
+  assert.ok(stampRes.headers.get('content-disposition')?.includes('Signed_Contract_SelfSign.pdf'));
+
+  const stampedBytes = await stampRes.arrayBuffer();
+  assert.ok(stampedBytes.byteLength > 0, 'Stamped PDF response is non-empty');
+
+  const verifiedDoc = await PDFDocument.load(stampedBytes);
+  assert.equal(verifiedDoc.getPageCount(), 2, 'Stamped PDF maintains all 2 pages');
+});
+

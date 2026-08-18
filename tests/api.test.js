@@ -119,3 +119,48 @@ test('Optional Target Page: Room without designated signature page', async () =>
   fs.rmSync(roomDir, { recursive: true, force: true });
 });
 
+test('Direct Self-Sign: PdfService.stampPdfBuffer stamps multi-page signatures in memory', async () => {
+  // 1. Create a 3-page test PDF buffer
+  const pdfDoc = await PDFDocument.create();
+  pdfDoc.addPage([595, 842]);
+  pdfDoc.addPage([595, 842]);
+  pdfDoc.addPage([595, 842]);
+  const sourceBytes = await pdfDoc.save();
+
+  // 2. Prepare multi-page signature payload
+  const dummySigData = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const signatures = [
+    {
+      page: 1,
+      x_ratio: 0.2,
+      y_ratio: 0.8,
+      width_ratio: 0.3,
+      height_ratio: 0.1,
+      signature_data: dummySigData,
+      signer_name: 'Self Signer 1',
+      signer_title: 'CEO',
+      show_name: true
+    },
+    {
+      page: 3,
+      x_ratio: 0.5,
+      y_ratio: 0.5,
+      width_ratio: 0.25,
+      height_ratio: 0.08,
+      signature_data: dummySigData,
+      signer_name: 'Self Signer 2',
+      show_name: false
+    }
+  ];
+
+  // 3. Stamp in-memory
+  const stampedBytes = await PdfService.stampPdfBuffer(sourceBytes, signatures);
+  assert.ok(stampedBytes instanceof Uint8Array, 'Returns Uint8Array buffer');
+  assert.ok(stampedBytes.length > 0, 'Stamped buffer is non-empty');
+
+  // 4. Verify resulting PDF loads correctly with 3 pages
+  const loadedPdf = await PDFDocument.load(stampedBytes);
+  assert.equal(loadedPdf.getPageCount(), 3);
+});
+
+

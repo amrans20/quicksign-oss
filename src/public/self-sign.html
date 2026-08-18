@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
+  <title>Direct Self-Sign - QuickSignPDF</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/viewer.css">
+  <!-- PDF.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
+</head>
+<body class="viewer-layout">
+
+  <!-- Sticky Top Bar -->
+  <header class="viewer-topbar">
+    <div class="viewer-doc-title">
+      <span>⚡</span>
+      <span id="docTitle">Self-Sign Studio</span>
+    </div>
+
+    <div class="viewer-controls" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+      <a href="/" class="btn btn-secondary btn-sm" style="text-decoration: none; font-size: 0.78rem; padding: 0.25rem 0.55rem; background: rgba(255, 255, 255, 0.1); color: white; border-color: rgba(255, 255, 255, 0.25);">
+        <span>🏠 Home</span>
+      </a>
+      <button type="button" class="btn btn-secondary btn-sm" id="btnChangePdf" style="display: none; font-size: 0.78rem; padding: 0.25rem 0.55rem; background: rgba(255, 255, 255, 0.1); color: white; border-color: rgba(255, 255, 255, 0.25);">
+        <span>📂 Open Other PDF</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Floating Mobile Zoom HUD -->
+  <div class="viewer-zoom-hud" id="zoomHud" aria-label="Zoom Controls" style="display: none;">
+    <button type="button" class="btn-zoom" id="btnZoomOut" title="Zoom Out" aria-label="Zoom Out">🔍−</button>
+    <button type="button" class="btn-zoom-label" id="btnZoomReset" title="Reset Zoom">100%</button>
+    <button type="button" class="btn-zoom" id="btnZoomIn" title="Zoom In" aria-label="Zoom In">🔍+</button>
+    <button type="button" class="btn-zoom-fit" id="btnZoomFit" title="Fit Entire Page">Fit</button>
+    <button type="button" class="btn-zoom-fit" id="btnZoomFitWidth" title="Fit to Full Width">Width</button>
+  </div>
+
+  <!-- PDF Viewport Container -->
+  <main class="pdf-container" id="pdfContainer">
+    <!-- Initial / Fallback Dropzone if no file was passed -->
+    <div id="initialUploadState" style="max-width: 540px; margin: 3rem auto; padding: 2rem; background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border); text-align: center;">
+      <div style="font-size: 2.5rem; margin-bottom: 0.75rem;">✍️</div>
+      <h2 style="font-size: 1.35rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.5rem;">Select PDF to Sign</h2>
+      <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.5rem;">Upload any PDF, place your signatures anywhere across multiple pages, and download instantly.</p>
+      
+      <div class="dropzone" id="selfSignDropzone" style="margin-bottom: 1rem;">
+        <input type="file" id="selfSignFileInput" accept="application/pdf,.pdf" style="display: none;">
+        <div class="dropzone-icon">📄</div>
+        <div class="dropzone-title">Drop your PDF file here, or browse</div>
+        <div class="dropzone-desc">Supports multi-page contracts, forms, and documents up to 50MB</div>
+      </div>
+      <div class="error-banner" id="selfSignErrorBox" style="display: none;"></div>
+    </div>
+
+    <!-- Loading Indicator -->
+    <div id="loadingIndicator" style="display: none; color: white; margin-top: 3rem; text-align: center;">
+      <div style="font-size: 1.5rem; margin-bottom: 0.5rem;">📄 Loading document pages...</div>
+      <div style="color: #94a3b8; font-size: 0.9rem;">Crystal-sharp double-buffered rendering enabled</div>
+    </div>
+  </main>
+
+  <!-- Bottom Floating Action Bar -->
+  <div class="signer-action-bar" id="signerActionBar" style="display: none;">
+    <button type="button" class="btn btn-primary" id="btnOpenSignModal">
+      <span>✍️ Add Signature</span>
+    </button>
+    
+    <div id="placementGuideText" class="placement-guide-text" style="display: none;">
+      Drag signature to place on page
+    </div>
+
+    <!-- Quick 1-Tap Scale Controls -->
+    <div class="scale-controls" id="scaleControls" style="display: none;">
+      <button type="button" class="btn-scale" id="btnScaleDown" title="Make Smaller" aria-label="Make signature smaller">➖</button>
+      <span class="scale-label" id="scalePercentLabel">100%</span>
+      <button type="button" class="btn-scale" id="btnScaleUp" title="Make Larger" aria-label="Make signature larger">➕</button>
+    </div>
+    
+    <button type="button" class="btn btn-secondary btn-sm" id="btnCancelPlacement" style="display: none;">
+      <span>✕ Cancel</span>
+    </button>
+    
+    <button type="button" class="btn btn-primary btn-sm" id="btnConfirmPlacement" style="display: none;">
+      <span>✓ Lock on Page</span>
+    </button>
+
+    <button type="button" class="btn btn-success" id="btnDownloadPdf" style="font-weight: 700; gap: 0.4rem; display: none;">
+      <span>📥 Download Signed PDF</span>
+    </button>
+  </div>
+
+  <!-- Signature Pad Modal -->
+  <div class="modal-backdrop" id="signatureModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 class="modal-title">Create Your Signature</h3>
+        <button type="button" class="modal-close" id="btnCloseModal">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-group" style="margin-top: 0; margin-bottom: 0.75rem;">
+          <label class="form-label" for="signerNameInput">Your Name (Optional)</label>
+          <input type="text" class="form-input" id="signerNameInput" placeholder="e.g. John Doe (leave empty if pre-printed)">
+        </div>
+
+        <div class="form-group" style="margin-top: 0; margin-bottom: 0.75rem;">
+          <label class="form-label" for="signerTitleInput">Your Title / Role (Optional)</label>
+          <input type="text" class="form-input" id="signerTitleInput" placeholder="e.g. Operations Manager">
+        </div>
+
+        <!-- Optional Name Text Stamping Toggle -->
+        <div class="form-group" style="margin-top: 0; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.6rem;">
+          <input type="checkbox" id="chkShowNamePdf" style="width: 17px; height: 17px; cursor: pointer; accent-color: var(--primary);">
+          <label for="chkShowNamePdf" style="font-size: 0.85rem; color: var(--text-secondary); cursor: pointer; user-select: none; margin-bottom: 0;">
+            Print Name & Role text under signature on PDF
+          </label>
+        </div>
+
+        <div class="modal-tabs">
+          <button type="button" class="modal-tab" id="tabSaved" style="display: none;">⭐ My Saved</button>
+          <button type="button" class="modal-tab active" id="tabDraw">Draw</button>
+          <button type="button" class="modal-tab" id="tabType">Type</button>
+          <button type="button" class="modal-tab" id="tabUpload">Upload Image</button>
+        </div>
+
+        <!-- Saved Signature Mode (3 Slots) -->
+        <div id="savedSection" style="display: none;">
+          <div class="saved-slots-container">
+            <div class="saved-slot-card active" data-slot="1" id="slotCard1">
+              <div class="slot-header">
+                <span class="slot-badge">Slot 1</span>
+                <button type="button" class="btn-clear-slot" data-slot="1" title="Clear Slot 1" style="display: none;">&times;</button>
+              </div>
+              <div class="slot-body" id="slotBody1">
+                <img id="slotImg1" src="" alt="Slot 1" class="slot-preview-img" style="display: none;">
+                <div class="slot-empty-text" id="slotEmpty1">+ Empty Slot</div>
+              </div>
+            </div>
+
+            <div class="saved-slot-card" data-slot="2" id="slotCard2">
+              <div class="slot-header">
+                <span class="slot-badge">Slot 2</span>
+                <button type="button" class="btn-clear-slot" data-slot="2" title="Clear Slot 2" style="display: none;">&times;</button>
+              </div>
+              <div class="slot-body" id="slotBody2">
+                <img id="slotImg2" src="" alt="Slot 2" class="slot-preview-img" style="display: none;">
+                <div class="slot-empty-text" id="slotEmpty2">+ Empty Slot</div>
+              </div>
+            </div>
+
+            <div class="saved-slot-card" data-slot="3" id="slotCard3">
+              <div class="slot-header">
+                <span class="slot-badge">Slot 3</span>
+                <button type="button" class="btn-clear-slot" data-slot="3" title="Clear Slot 3" style="display: none;">&times;</button>
+              </div>
+              <div class="slot-body" id="slotBody3">
+                <img id="slotImg3" src="" alt="Slot 3" class="slot-preview-img" style="display: none;">
+                <div class="slot-empty-text" id="slotEmpty3">+ Empty Slot</div>
+              </div>
+            </div>
+          </div>
+          <div style="font-size: 0.8rem; color: #1d4ed8; margin-top: 0.75rem; text-align: center; font-weight: 600;">
+            ⭐ Click a slot to use for stamping, or switch tabs to create/replace
+          </div>
+        </div>
+
+        <!-- Draw Mode -->
+        <div id="drawSection">
+          <div class="signature-canvas-container">
+            <canvas id="signatureCanvas"></canvas>
+            <span class="canvas-hint">Draw using finger, stylus, or mouse</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.5rem;">
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+              <span style="font-size: 0.8rem; color: var(--text-secondary);">Ink Color:</span>
+              <button type="button" class="color-dot active" data-color="#1e3a8a" style="width: 22px; height: 22px; border-radius: 50%; background: #1e3a8a; border: 2px solid white; box-shadow: 0 0 0 2px #2563eb; cursor: pointer;"></button>
+              <button type="button" class="color-dot" data-color="#0f172a" style="width: 22px; height: 22px; border-radius: 50%; background: #0f172a; border: 2px solid white; cursor: pointer;"></button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnClearCanvas">Clear</button>
+          </div>
+        </div>
+
+        <!-- Type Mode -->
+        <div id="typeSection" style="display: none;">
+          <div class="type-signature-preview" id="typePreview">
+            Your Signature
+          </div>
+        </div>
+
+        <!-- Upload Mode -->
+        <div id="uploadSection" style="display: none;">
+          <div class="upload-dropzone" id="uploadDropzone">
+            <input type="file" id="signFileInput" accept="image/png, image/jpeg, image/jpg, image/webp" style="display: none;">
+            <div class="dropzone-icon">🖼️</div>
+            <div class="dropzone-text">
+              <strong>Click to browse</strong> or drag & drop signature image
+            </div>
+            <div class="dropzone-hint">Supports PNG, JPG, JPEG, WEBP (Max 10MB)</div>
+          </div>
+
+          <div class="upload-preview-card" id="uploadPreviewCard" style="display: none;">
+            <div class="upload-preview-box">
+              <img id="uploadPreviewImg" src="" alt="Uploaded Signature Preview" class="upload-preview-img">
+            </div>
+            <div class="upload-controls-row">
+              <label class="upload-transparency-toggle" title="Makes white/light paper background transparent">
+                <input type="checkbox" id="chkRemoveWhiteBg" checked style="accent-color: var(--primary); cursor: pointer;">
+                <span>Remove White Background</span>
+              </label>
+              <div style="display: flex; gap: 0.5rem;">
+                <button type="button" class="btn btn-secondary btn-sm" id="btnChangeUpload">Change</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnRemoveUpload" style="color: #ef4444;">Remove</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Save Signature Slot Selector -->
+        <div id="saveSlotRow" style="margin-top: 1rem; display: flex; align-items: center; justify-content: space-between; background: var(--bg-muted); padding: 0.5rem 0.85rem; border-radius: var(--radius-md); border: 1px solid var(--border);">
+          <label for="saveSlotSelect" style="font-size: 0.825rem; color: var(--text-primary); font-weight: 600; cursor: pointer; margin-bottom: 0;">
+            💾 Save to Preset Slot:
+          </label>
+          <select id="saveSlotSelect" class="form-input" style="width: auto; padding: 0.25rem 0.6rem; font-size: 0.825rem; height: auto;">
+            <option value="1">Slot 1</option>
+            <option value="2">Slot 2</option>
+            <option value="3">Slot 3</option>
+            <option value="0">Do not save</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btnCancelModal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btnApplySignature">Use This Signature</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Download Success Modal -->
+  <div class="modal-backdrop" id="downloadSuccessModal">
+    <div class="modal-box" style="text-align: center; max-width: 440px;">
+      <div style="width: 60px; height: 60px; background: var(--success-light); color: var(--success); border-radius: var(--radius-full); display: flex; align-items: center; justify-content: center; font-size: 2rem; margin: 0 auto 1.25rem;">
+        ✓
+      </div>
+      <h3 style="font-size: 1.35rem; font-weight: 800; color: var(--text-primary); margin-bottom: 0.5rem;">
+        Download in Progress!
+      </h3>
+      <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.5; margin-bottom: 1.25rem;">
+        Your signed document is downloading. You can close this page.
+      </p>
+      <div style="display: flex; gap: 0.75rem; justify-content: center;">
+        <a href="/" class="btn btn-primary">🏠 Back to QuickSign Home</a>
+        <button type="button" class="btn btn-secondary" id="btnCloseSuccessModal">✕ Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="/js/signaturePad.js"></script>
+  <script src="/js/selfSign.js"></script>
+</body>
+</html>
