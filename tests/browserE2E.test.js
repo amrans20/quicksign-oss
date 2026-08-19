@@ -58,8 +58,8 @@ test('Browser Test 1: Host Landing Page Loads with Assets & Meta', async () => {
   assert.ok(!html.includes('3-Slot Permanent Cloud Sync'), 'Must remove 3-Slot Permanent Cloud Sync');
   assert.ok(!html.includes('Zero OTP Gate on Rooms'), 'Must remove Zero OTP Gate on Rooms');
   assert.ok(html.includes('btnBuyProMailto'), 'Must have smart mailto button');
-  assert.ok(html.includes('/css/style.css?v=1.1.4'), 'Must include versioned style.css query parameter');
-  assert.ok(html.includes('/js/host.js?v=1.1.4'), 'Must include versioned host.js query parameter');
+  assert.ok(html.includes('/css/style.css?v=1.1.5'), 'Must include versioned style.css query parameter');
+  assert.ok(html.includes('/js/host.js?v=1.1.5'), 'Must include versioned host.js query parameter');
 
   // Verify v1.1.1 layout and DOM components
   assert.ok(html.includes('id="roomsSearchInput"'), 'Must have rooms real-time search input');

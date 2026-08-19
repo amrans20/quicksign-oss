@@ -23,16 +23,23 @@ WORKER_SECRET="CHANGE_ME_WORKER_SECRET"
 # Helper to sync tunnel URL to Cloudflare Worker
 sync_worker() {
   local target_tunnel="$1"
+  local is_heartbeat="${2:-false}"
+
   if [[ -n "$WORKER_URL" && -n "$target_tunnel" ]]; then
-    echo "$(date '+%F %T') Syncing tunnel to Cloudflare Worker $WORKER_URL..." >> "$LOG"
     local sync_res
-    sync_res=$(curl -s -X POST "$WORKER_URL/__update_tunnel" \
+    sync_res=$(curl -s --max-time 10 --connect-timeout 5 -X POST "$WORKER_URL/__update_tunnel" \
       -H "Authorization: Bearer $WORKER_SECRET" \
       -H "Content-Type: application/json" \
       -d "{\"url\":\"$target_tunnel\"}" 2>&1)
-    echo "$(date '+%F %T') Worker sync response: $sync_res" >> "$LOG"
-    echo "$WORKER_URL" > "$URL_FILE"
-    echo "$(date '+%F %T') Public URL set to Worker: $WORKER_URL" >> "$LOG"
+
+    if [[ "$is_heartbeat" == "true" ]]; then
+      echo "$(date '+%F %T') [Heartbeat] Cloudflare sync ok: $sync_res" >> "$LOG"
+    else
+      echo "$(date '+%F %T') Syncing tunnel to Cloudflare Worker $WORKER_URL..." >> "$LOG"
+      echo "$(date '+%F %T') Worker sync response: $sync_res" >> "$LOG"
+      echo "$WORKER_URL" > "$URL_FILE"
+      echo "$(date '+%F %T') Public URL set to Worker: $WORKER_URL" >> "$LOG"
+    fi
   else
     echo "$target_tunnel" > "$URL_FILE"
     echo "$(date '+%F %T') Public URL set to Tunnel: $target_tunnel" >> "$LOG"
@@ -47,6 +54,8 @@ fi
 trap 'exit 0' SIGTERM INT
 
 echo "$(date '+%F %T') QuickSign wrapper started in $BASE." >> "$LOG"
+
+LOOP_COUNT=0
 
 while true; do
   # 1. Check and Start Node.js QuickSign Server
@@ -83,6 +92,18 @@ while true; do
     if [[ -n "$CF_URL" ]]; then
       echo "$CF_URL" > "$RAW_TUNNEL_FILE"
       sync_worker "$CF_URL"
+    fi
+  fi
+
+  # 4. Periodic Keep-Alive Sync (Every 60s) to keep all Cloudflare edge isolates warm
+  LOOP_COUNT=$((LOOP_COUNT + 1))
+  if (( LOOP_COUNT >= 6 )); then
+    LOOP_COUNT=0
+    if [[ -f "$RAW_TUNNEL_FILE" ]]; then
+      CURRENT_RAW=$(tr -d '\r\n' < "$RAW_TUNNEL_FILE")
+      if [[ "$CURRENT_RAW" =~ ^https://[a-zA-Z0-9.-]+\.trycloudflare\.com$ ]]; then
+        sync_worker "$CURRENT_RAW" "true"
+      fi
     fi
   fi
 

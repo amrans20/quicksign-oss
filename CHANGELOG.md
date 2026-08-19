@@ -2,6 +2,20 @@
 
 All notable changes to **QuickSign** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.1.5] - 2026-08-19
+
+### Added
+- **Cloudflare Edge Keep-Alive Supervisor (`scripts/quicksign_web_wrapper.sh`):**
+  - Implemented 60-second periodic keep-alive sync routine in the daemon supervisor loop, ensuring all Cloudflare Worker V8 edge isolates remain warm worldwide and eliminating cold-start 502 fallback screens.
+  - Added `--max-time 10 --connect-timeout 5` network timeout guards to `curl` to prevent hanging daemon loops during edge latency or TCP stalls.
+  - Added URL regex sanity validation (`^https://[a-zA-Z0-9.-]+\.trycloudflare\.com$`) to protect the Cloudflare Worker endpoint against malformed payloads.
+  - Differentiated initial/restart sync verbose logs from compact 1-line periodic heartbeat logs (`[Heartbeat] Cloudflare sync ok: ...`), preventing supervisor log file bloat in `$HOME/ssh/quicksign_web_wrapper.log`.
+- **Release Versioning & Cache-Busting:**
+  - Upgraded package version to `1.1.5` and bumped asset query strings `?v=1.1.5` across all HTML templates.
+
+---
+
 ## [1.1.4] - 2026-08-19
 
 ### Added
