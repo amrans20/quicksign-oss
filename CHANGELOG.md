@@ -3,6 +3,22 @@
 All notable changes to **QuickSign** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.6] - 2026-08-19
+
+### Added
+- **Mobile Viewport Placement Action Bar & Option A Streamlined Toolbar (`viewer.css`, `viewer.js`, `selfSign.js`):**
+  - Resolved mobile horizontal clipping defect where the primary confirmation button (`#btnConfirmPlacement` - "Lock on Page" / "Submit & Lock Signature") was pushed off-screen during signature placement mode on screens $\le 640\text{px}$.
+  - Implemented Option A mobile toolbar architecture: hid verbose instructional text (`#placementGuideText`) in the bottom pill on small viewports, reclaiming $\approx 190\text{px}$ of horizontal space and leaving dedicated room for compact scale controls, cancel, and the primary lock button.
+  - Added adaptive responsive text spans (`.desktop-text-inline` and `.mobile-text-inline`) across signing buttons:
+    - Room Signer: `✓ Submit & Lock Signature` on desktop $\to$ `✓ Lock Signature` on mobile.
+    - Direct Self-Sign: `✓ Lock on Page` on desktop $\to$ `✓ Lock` on mobile.
+    - Self-Sign Dual Action State: `Add Another Signature` + `Download Signed PDF (N)` gracefully transforms to `✍️ Add More` + `📥 Download (N)` on mobile, fitting effortlessly within $\le 360\text{px}$ viewports.
+  - Repositioned mobile Zoom HUD (`.viewer-zoom-hud`) to `bottom: 4.6rem; right: 0.75rem;` to prevent visual collisions with the floating action bar.
+- **Release Versioning & Cache-Busting:**
+  - Upgraded package version to `1.1.6` and refreshed asset query strings `?v=1.1.6` across all HTML templates.
+
+---
+
 ## [1.1.5] - 2026-08-19
 
 ### Added

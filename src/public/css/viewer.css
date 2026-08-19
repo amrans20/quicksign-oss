@@ -498,22 +498,31 @@
   border-radius: var(--radius-full);
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.85rem;
   box-shadow: var(--shadow-xl);
   z-index: 60;
   max-width: calc(100vw - 2rem);
+  box-sizing: border-box;
 }
 
 .signer-action-bar .btn-secondary {
   background: rgba(255, 255, 255, 0.12);
   color: #f1f5f9;
   border: 1px solid rgba(255, 255, 255, 0.25);
+  flex-shrink: 0;
 }
 
 .signer-action-bar .btn-secondary:hover {
   background: rgba(239, 68, 68, 0.25);
   border-color: rgba(239, 68, 68, 0.6);
   color: #fca5a5;
+}
+
+.signer-action-bar .btn-primary,
+.signer-action-bar .btn-success,
+.signer-action-bar .btn {
+  flex-shrink: 0;
 }
 
 .placement-guide-text {
@@ -535,6 +544,7 @@
   border-radius: var(--radius-full);
   padding: 2px 6px;
   gap: 4px;
+  flex-shrink: 0;
 }
 
 .btn-scale {
@@ -572,31 +582,99 @@
 }
 
 @media (max-width: 640px) {
-  .signer-action-bar {
-    bottom: 0.75rem;
-    padding: 0.4rem 0.65rem;
-    gap: 0.4rem;
-    max-width: calc(100vw - 1rem);
-  }
-  .placement-guide-text {
-    font-size: 0.75rem;
-  }
-  .scale-controls {
-    padding: 1px 4px;
+  .viewer-zoom-hud {
+    bottom: 4.6rem;
+    right: 0.75rem;
+    padding: 3px 5px;
     gap: 2px;
   }
+
+  .btn-zoom, .btn-zoom-fit {
+    font-size: 0.72rem;
+    padding: 4px 6px;
+  }
+
+  .btn-zoom-label {
+    font-size: 0.72rem;
+    min-width: 34px;
+    padding: 0 2px;
+  }
+
+  .signer-action-bar {
+    bottom: 0.75rem;
+    padding: 0.4rem 0.55rem;
+    gap: 0.35rem;
+    max-width: calc(100vw - 0.75rem);
+    width: auto;
+    justify-content: center;
+  }
+
+  /* Option A: Reclaim 190px+ space on mobile by hiding guide text in the floating action bar */
+  .signer-action-bar .placement-guide-text,
+  #placementGuideText {
+    display: none !important;
+  }
+
+  .desktop-text-inline {
+    display: none !important;
+  }
+
+  .mobile-text-inline {
+    display: inline !important;
+  }
+
+  .scale-controls {
+    padding: 2px 4px;
+    gap: 2px;
+  }
+
+  .btn-scale {
+    width: 24px;
+    height: 24px;
+    font-size: 0.7rem;
+  }
+
+  .scale-label {
+    font-size: 0.72rem;
+    min-width: 30px;
+  }
+
+  .signer-action-bar .btn {
+    padding: 0.45rem 0.65rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    white-space: nowrap;
+    border-radius: var(--radius-full);
+  }
+
+  .modern-light-sign-btn {
+    padding: 0.6rem 1.15rem !important;
+    font-size: 0.88rem !important;
+    gap: 0.45rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .signer-action-bar {
+    padding: 0.35rem 0.45rem;
+    gap: 0.25rem;
+    max-width: calc(100vw - 0.5rem);
+  }
+
+  .signer-action-bar .btn {
+    padding: 0.4rem 0.5rem;
+    font-size: 0.75rem;
+  }
+
   .btn-scale {
     width: 22px;
     height: 22px;
     font-size: 0.65rem;
   }
+
   .scale-label {
-    font-size: 0.7rem;
-    min-width: 30px;
-  }
-  .signer-action-bar .btn {
-    padding: 0.4rem 0.7rem;
-    font-size: 0.78rem;
+    font-size: 0.68rem;
+    min-width: 26px;
   }
 }
 

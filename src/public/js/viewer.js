@@ -566,10 +566,11 @@
       lockSignerSessionToCompleted();
       return;
     }
-    const text = buttonText || (hasSignedOnce ? '✍️ Add Another Signature' : '✍️ Add My Signature');
+    const desktopText = buttonText || (hasSignedOnce ? '✍️ Add Another Signature' : '✍️ Add My Signature');
+    const mobileText = buttonText ? (hasSignedOnce ? '✍️ Add More' : buttonText) : (hasSignedOnce ? '✍️ Add More' : '✍️ Sign Document');
     if (btnOpenSignModal) {
       btnOpenSignModal.style.display = 'inline-flex';
-      btnOpenSignModal.innerHTML = `<span>${text}</span>`;
+      btnOpenSignModal.innerHTML = `<span class="desktop-text-inline">${desktopText}</span><span class="mobile-text-inline">${mobileText}</span>`;
       btnOpenSignModal.disabled = false;
     }
     if (placementGuideText) placementGuideText.style.display = 'none';
@@ -578,7 +579,7 @@
     if (btnConfirmPlacement) {
       btnConfirmPlacement.style.display = 'none';
       btnConfirmPlacement.disabled = false;
-      btnConfirmPlacement.textContent = '✓ Submit & Lock Signature';
+      btnConfirmPlacement.innerHTML = '<span class="desktop-text-inline">✓ Submit &amp; Lock Signature</span><span class="mobile-text-inline">✓ Lock Signature</span>';
     }
   }
 
@@ -1031,7 +1032,7 @@
     if (!currentPlacement) return;
 
     btnConfirmPlacement.disabled = true;
-    btnConfirmPlacement.textContent = 'Saving signature...';
+    btnConfirmPlacement.innerHTML = '<span class="desktop-text-inline">Saving signature...</span><span class="mobile-text-inline">Saving...</span>';
 
     const payload = {
       signerName: currentPlacement.name,
@@ -1106,7 +1107,7 @@
       console.error('Submit signature error:', err);
       showToast(err.message || 'Error submitting signature.');
       btnConfirmPlacement.disabled = false;
-      btnConfirmPlacement.textContent = '✓ Submit & Lock Signature';
+      btnConfirmPlacement.innerHTML = '<span class="desktop-text-inline">✓ Submit &amp; Lock Signature</span><span class="mobile-text-inline">✓ Lock Signature</span>';
     }
   });
 

@@ -401,13 +401,19 @@
   function resetActionBarToDefault() {
     if (btnOpenSignModal) {
       btnOpenSignModal.style.display = 'inline-flex';
-      btnOpenSignModal.innerHTML = `<span>${placedSignatures.length > 0 ? '✍️ Add Another Signature' : '✍️ Add Signature'}</span>`;
+      const desktopText = placedSignatures.length > 0 ? '✍️ Add Another Signature' : '✍️ Add Signature';
+      const mobileText = placedSignatures.length > 0 ? '✍️ Add More' : '✍️ Sign';
+      btnOpenSignModal.innerHTML = `<span class="desktop-text-inline">${desktopText}</span><span class="mobile-text-inline">${mobileText}</span>`;
       btnOpenSignModal.disabled = false;
     }
     if (placementGuideText) placementGuideText.style.display = 'none';
     if (scaleControls) scaleControls.style.display = 'none';
     if (btnCancelPlacement) btnCancelPlacement.style.display = 'none';
-    if (btnConfirmPlacement) btnConfirmPlacement.style.display = 'none';
+    if (btnConfirmPlacement) {
+      btnConfirmPlacement.style.display = 'none';
+      btnConfirmPlacement.disabled = false;
+      btnConfirmPlacement.innerHTML = '<span class="desktop-text-inline">✓ Lock on Page</span><span class="mobile-text-inline">✓ Lock</span>';
+    }
     updateDownloadButtonState();
   }
 
@@ -415,7 +421,7 @@
     if (!btnDownloadPdf) return;
     if (placedSignatures.length > 0) {
       btnDownloadPdf.style.display = 'inline-flex';
-      btnDownloadPdf.innerHTML = `<span>📥 Download Signed PDF (${placedSignatures.length})</span>`;
+      btnDownloadPdf.innerHTML = `<span class="desktop-text-inline">📥 Download Signed PDF (${placedSignatures.length})</span><span class="mobile-text-inline">📥 Download (${placedSignatures.length})</span>`;
     } else {
       btnDownloadPdf.style.display = 'none';
     }
@@ -713,7 +719,7 @@
       }
 
       btnDownloadPdf.disabled = true;
-      btnDownloadPdf.innerHTML = '<span>⏳ Sealing PDF...</span>';
+      btnDownloadPdf.innerHTML = '<span class="desktop-text-inline">⏳ Sealing PDF...</span><span class="mobile-text-inline">⏳ Sealing...</span>';
 
       try {
         const formData = new FormData();

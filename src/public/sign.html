@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
   <title>Sign Document - QuickSignPDF</title>
-  <link rel="stylesheet" href="/css/style.css?v=1.1.5">
-  <link rel="stylesheet" href="/css/viewer.css?v=1.1.5">
+  <link rel="stylesheet" href="/css/style.css?v=1.1.6">
+  <link rel="stylesheet" href="/css/viewer.css?v=1.1.6">
   <!-- PDF.js CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
@@ -68,7 +68,8 @@
           <path d="M4 20c2-1 4-1 6 0s4 1 6 0" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/>
         </svg>
       </span>
-      <span>Add My Signature</span>
+      <span class="desktop-text-inline">Add My Signature</span>
+      <span class="mobile-text-inline">Sign Document</span>
       <span class="chevron-right-blue">›</span>
     </button>
     <div id="placementGuideText" class="placement-guide-text" style="display: none;">
@@ -84,7 +85,8 @@
       <span>✕ Cancel</span>
     </button>
     <button type="button" class="btn btn-success btn-sm" id="btnConfirmPlacement" style="display: none;">
-      <span>✓ Submit & Lock Signature</span>
+      <span class="desktop-text-inline">✓ Submit &amp; Lock Signature</span>
+      <span class="mobile-text-inline">✓ Lock Signature</span>
     </button>
   </div>
 
@@ -322,7 +324,7 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="/js/signaturePad.js?v=1.1.5"></script>
-  <script src="/js/viewer.js?v=1.1.5"></script>
+  <script src="/js/signaturePad.js?v=1.1.6"></script>
+  <script src="/js/viewer.js?v=1.1.6"></script>
 </body>
 </html>

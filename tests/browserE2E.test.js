@@ -58,8 +58,8 @@ test('Browser Test 1: Host Landing Page Loads with Assets & Meta', async () => {
   assert.ok(!html.includes('3-Slot Permanent Cloud Sync'), 'Must remove 3-Slot Permanent Cloud Sync');
   assert.ok(!html.includes('Zero OTP Gate on Rooms'), 'Must remove Zero OTP Gate on Rooms');
   assert.ok(html.includes('btnBuyProMailto'), 'Must have smart mailto button');
-  assert.ok(html.includes('/css/style.css?v=1.1.5'), 'Must include versioned style.css query parameter');
-  assert.ok(html.includes('/js/host.js?v=1.1.5'), 'Must include versioned host.js query parameter');
+  assert.ok(html.includes('/css/style.css?v=1.1.6'), 'Must include versioned style.css query parameter');
+  assert.ok(html.includes('/js/host.js?v=1.1.6'), 'Must include versioned host.js query parameter');
 
   // Verify v1.1.1 layout and DOM components
   assert.ok(html.includes('id="roomsSearchInput"'), 'Must have rooms real-time search input');
@@ -655,5 +655,71 @@ test('Browser Test 7: Sequential 3-Signer Gating, Hand-off Cascade & Auto-Sealin
   if (fs.existsSync(roomDir)) fs.rmSync(roomDir, { recursive: true, force: true });
   RoomModel.delete(roomId);
 });
+
+test('Browser Test 8: Mobile Viewport Placement Action Bar & Option A Streamlined Toolbar (v1.1.6)', async () => {
+  // 1. Check Direct Self-Sign HTML & responsive structure
+  const selfSignRes = await fetch(`${baseUrl}/self-sign`);
+  assert.equal(selfSignRes.status, 200);
+  const selfSignHtml = await selfSignRes.text();
+
+  assert.ok(selfSignHtml.includes('id="signerActionBar"'), 'Self-Sign must have signerActionBar');
+  assert.ok(selfSignHtml.includes('id="btnConfirmPlacement"'), 'Self-Sign must have btnConfirmPlacement');
+  assert.ok(selfSignHtml.includes('id="btnCancelPlacement"'), 'Self-Sign must have btnCancelPlacement');
+  assert.ok(selfSignHtml.includes('id="scaleControls"'), 'Self-Sign must have scaleControls');
+  assert.ok(selfSignHtml.includes('id="placementGuideText"'), 'Self-Sign must have placementGuideText');
+  assert.ok(selfSignHtml.includes('desktop-text-inline') && selfSignHtml.includes('mobile-text-inline'), 'Self-Sign must contain responsive inline text spans');
+  assert.ok(selfSignHtml.includes('/css/viewer.css?v=1.1.6'), 'Self-Sign must include versioned viewer.css query parameter');
+  assert.ok(selfSignHtml.includes('/js/selfSign.js?v=1.1.6'), 'Self-Sign must include versioned selfSign.js query parameter');
+
+  // 2. Check Signer View HTML & responsive structure
+  // Create a dummy room to fetch /sign/:id
+  const testRoomId = `test_room_mob_${Date.now()}`;
+  const roomDir = path.join(UPLOADS_DIR, testRoomId);
+  if (!fs.existsSync(roomDir)) fs.mkdirSync(roomDir, { recursive: true });
+  const dummyPdf = await (await PDFDocument.create()).save();
+  const sourcePath = path.join(roomDir, 'source.pdf');
+  fs.writeFileSync(sourcePath, dummyPdf);
+
+  const room = RoomModel.create({
+    id: testRoomId,
+    title: 'Mobile Toolbar Test Room',
+    originalFilename: 'mobile_test.pdf',
+    filePath: sourcePath,
+    targetPage: 1,
+    totalPages: 2,
+    adminKey: 'adm_mobile_key_123',
+    createdAt: new Date().toISOString()
+  });
+
+  const signRes = await fetch(`${baseUrl}/sign/${room.id}`);
+  assert.equal(signRes.status, 200);
+  const signHtml = await signRes.text();
+
+  assert.ok(signHtml.includes('id="signerActionBar"'), 'Signer view must have signerActionBar');
+  assert.ok(signHtml.includes('id="btnConfirmPlacement"'), 'Signer view must have btnConfirmPlacement');
+  assert.ok(signHtml.includes('id="btnCancelPlacement"'), 'Signer view must have btnCancelPlacement');
+  assert.ok(signHtml.includes('id="scaleControls"'), 'Signer view must have scaleControls');
+  assert.ok(signHtml.includes('id="placementGuideText"'), 'Signer view must have placementGuideText');
+  assert.ok(signHtml.includes('✓ Lock Signature'), 'Signer view must contain concise mobile lock label');
+  assert.ok(signHtml.includes('/css/viewer.css?v=1.1.6'), 'Signer view must include versioned viewer.css query parameter');
+  assert.ok(signHtml.includes('/js/viewer.js?v=1.1.6'), 'Signer view must include versioned viewer.js query parameter');
+
+  // Clean up test room
+  if (fs.existsSync(roomDir)) fs.rmSync(roomDir, { recursive: true, force: true });
+  RoomModel.delete(room.id);
+
+  // 3. Verify CSS Mobile Viewport Rules in viewer.css
+  const viewerCssRes = await fetch(`${baseUrl}/css/viewer.css`);
+  assert.equal(viewerCssRes.status, 200);
+  const viewerCss = await viewerCssRes.text();
+
+  assert.ok(viewerCss.includes('#placementGuideText'), 'viewer.css must have #placementGuideText selector');
+  assert.ok(viewerCss.includes('display: none !important'), 'viewer.css must hide guide text on mobile to reclaim horizontal space');
+  assert.ok(viewerCss.includes('.signer-action-bar'), 'viewer.css must style signer-action-bar');
+  assert.ok(viewerCss.includes('max-width: calc(100vw - 0.75rem)'), 'viewer.css must constrain action bar within mobile viewport bounds');
+  assert.ok(viewerCss.includes('.viewer-zoom-hud'), 'viewer.css must style viewer-zoom-hud');
+  assert.ok(viewerCss.includes('bottom: 4.6rem'), 'viewer.css must reposition mobile Zoom HUD above the action bar');
+});
+
 
 
