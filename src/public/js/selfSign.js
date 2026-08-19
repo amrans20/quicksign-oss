@@ -315,6 +315,49 @@
 
       overlayLayer.addEventListener('click', (e) => handleOverlayClick(e, pageNum));
     }
+    renderPlacedSignatures();
+  }
+
+  function renderPlacedSignatures() {
+    pdfContainer.querySelectorAll('.existing-signature-chip').forEach(el => el.remove());
+
+    placedSignatures.forEach(sig => {
+      const targetObj = pageWrappers[sig.page];
+      if (!targetObj || !targetObj.overlay) return;
+
+      const chip = document.createElement('div');
+      chip.className = 'existing-signature-chip';
+      chip.style.left = `${sig.x_ratio * 100}%`;
+      chip.style.top = `${sig.y_ratio * 100}%`;
+      chip.style.width = `${sig.width_ratio * 100}%`;
+      chip.style.height = `${sig.height_ratio * 100}%`;
+
+      const img = document.createElement('img');
+      img.src = sig.signature_data;
+      img.className = 'existing-signature-img';
+      chip.appendChild(img);
+
+      if (sig.show_name && sig.signer_name && sig.signer_name.trim() && sig.signer_name !== 'Signer') {
+        const labelContainer = document.createElement('div');
+        labelContainer.className = 'existing-signature-label';
+
+        const nameLabel = document.createElement('span');
+        nameLabel.className = 'existing-signature-name';
+        nameLabel.textContent = sig.signer_name.trim();
+        labelContainer.appendChild(nameLabel);
+
+        if (sig.signer_title && sig.signer_title.trim()) {
+          const titleLabel = document.createElement('span');
+          titleLabel.className = 'existing-signature-title';
+          titleLabel.textContent = sig.signer_title.trim();
+          labelContainer.appendChild(titleLabel);
+        }
+
+        chip.appendChild(labelContainer);
+      }
+
+      targetObj.overlay.appendChild(chip);
+    });
   }
 
   function initSignaturePad() {
@@ -683,29 +726,17 @@
 
       placedSignatures.push(sigRecord);
 
-      // Convert active chip to locked chip
-      const activeEl = currentPlacement.element;
-      activeEl.classList.remove('active-placement-chip');
-      activeEl.classList.add('existing-signature-chip');
-      activeEl.querySelectorAll('.chip-handle, .chip-cancel-btn').forEach(el => el.remove());
-
-      // Add a quick remove button on the locked chip
-      const removeBtn = document.createElement('button');
-      removeBtn.type = 'button';
-      removeBtn.className = 'chip-cancel-btn';
-      removeBtn.innerHTML = '&times;';
-      removeBtn.title = 'Remove this signature';
-      removeBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        activeEl.remove();
-        placedSignatures = placedSignatures.filter(s => s.id !== sigRecord.id);
-        updateDownloadButtonState();
-        showToast('Signature removed');
-      });
-      activeEl.appendChild(removeBtn);
-
+      // Cleanly remove active placement element
+      if (currentPlacement.element) {
+        currentPlacement.element.remove();
+      }
       currentPlacement = null;
+
+      // Re-render all locked signatures with clean existing-signature-chip DOM
+      renderPlacedSignatures();
+
       resetActionBarToDefault();
+      updateDownloadButtonState();
       showToast(`✓ Signature locked on Page ${sigRecord.page}!`);
     });
   }

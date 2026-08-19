@@ -58,8 +58,8 @@ test('Browser Test 1: Host Landing Page Loads with Assets & Meta', async () => {
   assert.ok(!html.includes('3-Slot Permanent Cloud Sync'), 'Must remove 3-Slot Permanent Cloud Sync');
   assert.ok(!html.includes('Zero OTP Gate on Rooms'), 'Must remove Zero OTP Gate on Rooms');
   assert.ok(html.includes('btnBuyProMailto'), 'Must have smart mailto button');
-  assert.ok(html.includes('/css/style.css?v=1.1.6'), 'Must include versioned style.css query parameter');
-  assert.ok(html.includes('/js/host.js?v=1.1.6'), 'Must include versioned host.js query parameter');
+  assert.ok(html.includes('/css/style.css?v=1.1.7'), 'Must include versioned style.css query parameter');
+  assert.ok(html.includes('/js/host.js?v=1.1.7'), 'Must include versioned host.js query parameter');
 
   // Verify v1.1.1 layout and DOM components
   assert.ok(html.includes('id="roomsSearchInput"'), 'Must have rooms real-time search input');
@@ -668,8 +668,8 @@ test('Browser Test 8: Mobile Viewport Placement Action Bar & Option A Streamline
   assert.ok(selfSignHtml.includes('id="scaleControls"'), 'Self-Sign must have scaleControls');
   assert.ok(selfSignHtml.includes('id="placementGuideText"'), 'Self-Sign must have placementGuideText');
   assert.ok(selfSignHtml.includes('desktop-text-inline') && selfSignHtml.includes('mobile-text-inline'), 'Self-Sign must contain responsive inline text spans');
-  assert.ok(selfSignHtml.includes('/css/viewer.css?v=1.1.6'), 'Self-Sign must include versioned viewer.css query parameter');
-  assert.ok(selfSignHtml.includes('/js/selfSign.js?v=1.1.6'), 'Self-Sign must include versioned selfSign.js query parameter');
+  assert.ok(selfSignHtml.includes('/css/viewer.css?v=1.1.7'), 'Self-Sign must include versioned viewer.css query parameter');
+  assert.ok(selfSignHtml.includes('/js/selfSign.js?v=1.1.7'), 'Self-Sign must include versioned selfSign.js query parameter');
 
   // 2. Check Signer View HTML & responsive structure
   // Create a dummy room to fetch /sign/:id
@@ -701,8 +701,8 @@ test('Browser Test 8: Mobile Viewport Placement Action Bar & Option A Streamline
   assert.ok(signHtml.includes('id="scaleControls"'), 'Signer view must have scaleControls');
   assert.ok(signHtml.includes('id="placementGuideText"'), 'Signer view must have placementGuideText');
   assert.ok(signHtml.includes('✓ Lock Signature'), 'Signer view must contain concise mobile lock label');
-  assert.ok(signHtml.includes('/css/viewer.css?v=1.1.6'), 'Signer view must include versioned viewer.css query parameter');
-  assert.ok(signHtml.includes('/js/viewer.js?v=1.1.6'), 'Signer view must include versioned viewer.js query parameter');
+  assert.ok(signHtml.includes('/css/viewer.css?v=1.1.7'), 'Signer view must include versioned viewer.css query parameter');
+  assert.ok(signHtml.includes('/js/viewer.js?v=1.1.7'), 'Signer view must include versioned viewer.js query parameter');
 
   // Clean up test room
   if (fs.existsSync(roomDir)) fs.rmSync(roomDir, { recursive: true, force: true });
@@ -720,6 +720,30 @@ test('Browser Test 8: Mobile Viewport Placement Action Bar & Option A Streamline
   assert.ok(viewerCss.includes('.viewer-zoom-hud'), 'viewer.css must style viewer-zoom-hud');
   assert.ok(viewerCss.includes('bottom: 4.6rem'), 'viewer.css must reposition mobile Zoom HUD above the action bar');
 });
+
+test('Browser Test 9: Direct Self-Sign Locked Placement Hardening & Option A Clean Ink Verification', async () => {
+  // 1. Check viewer.css universal image containment
+  const viewerCssRes = await fetch(`${baseUrl}/css/viewer.css`);
+  assert.equal(viewerCssRes.status, 200);
+  const viewerCss = await viewerCssRes.text();
+
+  assert.ok(viewerCss.includes('.active-signature-img'), 'viewer.css must include .active-signature-img containment');
+  assert.ok(viewerCss.includes('.existing-signature-img'), 'viewer.css must include .existing-signature-img containment');
+  assert.ok(viewerCss.includes('.existing-signature-chip img'), 'viewer.css must contain .existing-signature-chip img selector');
+  assert.ok(viewerCss.includes('.active-placement-chip img'), 'viewer.css must contain .active-placement-chip img selector');
+
+  // 2. Check selfSign.js implementation details
+  const selfSignJsRes = await fetch(`${baseUrl}/js/selfSign.js`);
+  assert.equal(selfSignJsRes.status, 200);
+  const selfSignJs = await selfSignJsRes.text();
+
+  assert.ok(selfSignJs.includes('function renderPlacedSignatures()'), 'selfSign.js must define renderPlacedSignatures');
+  assert.ok(selfSignJs.includes('existing-signature-chip'), 'selfSign.js must render .existing-signature-chip');
+  assert.ok(selfSignJs.includes('existing-signature-img'), 'selfSign.js must assign .existing-signature-img class');
+  assert.ok(selfSignJs.includes('existing-signature-label'), 'selfSign.js must support .existing-signature-label');
+  assert.ok(!selfSignJs.includes('removeBtn.className = \'chip-cancel-btn\''), 'selfSign.js must not attach chip-cancel-btn to locked signatures');
+});
+
 
 
 

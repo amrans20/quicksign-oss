@@ -3,6 +3,21 @@
 All notable changes to **QuickSign** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.7] - 2026-08-19
+
+### Added
+- **Direct Self-Sign Locked Placement Hardening & Option A Clean Ink (`viewer.css`, `selfSign.js`):**
+  - Resolved signature image blowout defect where locking a placed signature caused the raster image to expand across the entire mobile/desktop screen at full intrinsic resolution.
+  - Implemented universal image containment CSS (`.existing-signature-img, .active-signature-img, .existing-signature-chip img, .active-placement-chip img { width: 100%; height: 100%; object-fit: contain; display: block; }`), guaranteeing image bounds remain strictly constrained regardless of class transitions.
+  - Replaced inline DOM class mutation with declarative `renderPlacedSignatures()` rendering engine matching the Signing Room architecture.
+  - **Option A Clean Ink:** Removed lingering red 'X' button (`.chip-cancel-btn`) on locked signatures in Direct Self-Sign mode; locked signatures now render as clean, authentic ink on paper (`.existing-signature-chip` with `pointer-events: none`).
+  - Added centered typography label support (`.existing-signature-label`, `.existing-signature-name`, `.existing-signature-title`) for Direct Self-Sign.
+  - Added Browser Test 9 covering universal containment CSS and Option A clean ink DOM structure (23/23 tests green).
+- **Release Versioning & Cache-Busting:**
+  - Upgraded package version to `1.1.7` and refreshed asset query strings `?v=1.1.7` across all HTML templates.
+
+---
+
 ## [1.1.6] - 2026-08-19
 
 ### Added
