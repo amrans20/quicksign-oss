@@ -3,6 +3,25 @@
 All notable changes to **QuickSign** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-08-20
+
+### Added
+- **In-Modal 3-Step Password Recovery with Smart Auto-Login (`src/server.js`, `src/emailService.js`, `src/public/js/host.js`, `src/public/css/style.css`, `src/public/index.html`):**
+  - Implemented secure password recovery workflow directly inside `#authModal` with zero page reload.
+  - **Step 1 (Request Reset Code):** User inputs their email address $\to$ Backend generates 6-digit OTP (`purpose: 'reset_password'`, 10-minute validity) with anti-enumeration protection and 60-second cooldown rate limiting.
+  - **Step 2 (Verify OTP):** High-contrast, letter-spaced 6-digit verification input (`inputmode="numeric"`, `autocomplete="one-time-code"`) with a live 60-second cooldown timer, dynamic resend button, and inline `(Edit)` email link.
+  - **Step 3 (Set New Password):** Real-time password confirmation matching validator with visual feedback (`.password-match-hint.match` / `.mismatch`), password visibility toggles (`👁️` / `🙈`), and minimum 6-character enforcement.
+  - **Smart Auto-Login:** Upon successful password reset, the backend automatically issues the signed HMAC-SHA256 session cookie (`qs_session`), seamlessly authenticating the user and loading their dashboard immediately with zero redundant manual sign-in.
+  - **WCAG 2.1 AA Accessibility & Responsive Ergonomics:** Added autofocus management on step changes, `role="alert"` / `aria-live="polite"` error handling, $\ge 44\times 44\text{px}$ touch targets, and mobile-first layouts supporting screens down to $320\text{px}$.
+- **Test Suite Expansion:**
+  - Added REST integration tests for OTP dispatch, 60s cooldown enforcement, replay protection, atomic reset, and session auto-login verification (`tests/auth.test.js`).
+  - Added `Browser Test 10` for DOM elements, input modes, accessibility attributes, and step transitions (`tests/browserE2E.test.js`).
+  - Native test suite expanded to **25 / 25 Passing (100% Green)**.
+- **Release Versioning & Cache-Busting:**
+  - Upgraded package version to `1.2.0` and refreshed asset query strings `?v=1.2.0` across all HTML templates.
+
+---
+
 ## [1.1.7] - 2026-08-19
 
 ### Added

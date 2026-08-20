@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert';
 import http from 'node:http';
 import app from '../src/server.js';
-import { UserModel } from '../src/database.js';
+import { db, UserModel } from '../src/database.js';
 
 let server;
 let baseUrl;
@@ -171,3 +171,94 @@ test('Email OTP Gating: Request Room OTP endpoint (/api/auth/send-room-otp)', as
   const otpData = await otpRes.json();
   assert.strictEqual(otpData.success, true);
 });
+
+test('Password Recovery API: Request OTP, 60s Cooldown, Atomic Reset & Instant Auto-Login', async () => {
+  const resetEmail = `forgot_test_${Date.now()}@example.com`;
+  const initialPassword = 'InitialSecretPass123!';
+  const newPassword = 'BrandNewSecretPass456!';
+
+  // 1. Register test user
+  const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: resetEmail, password: initialPassword })
+  });
+  assert.strictEqual(regRes.status, 200);
+
+  // 2. Request forgot-password OTP
+  const forgotRes = await fetch(`${baseUrl}/api/auth/forgot-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: resetEmail })
+  });
+  assert.strictEqual(forgotRes.status, 200);
+  const forgotData = await forgotRes.json();
+  assert.strictEqual(forgotData.success, true);
+
+  // 3. Immediate second request triggers 60s cooldown (HTTP 429)
+  const cooldownRes = await fetch(`${baseUrl}/api/auth/forgot-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: resetEmail })
+  });
+  assert.strictEqual(cooldownRes.status, 429);
+  const cooldownData = await cooldownRes.json();
+  assert.ok(cooldownData.error.includes('Please wait'));
+
+  // 4. Invalid OTP rejection (HTTP 400)
+  const invalidResetRes = await fetch(`${baseUrl}/api/auth/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: resetEmail, otpCode: '999999', newPassword })
+  });
+  assert.strictEqual(invalidResetRes.status, 400);
+
+  // 5. Query active OTP from database
+  const otpRow = db.prepare(`
+    SELECT * FROM otp_tokens 
+    WHERE email = ? AND purpose = 'reset_password' AND is_used = 0 
+    ORDER BY created_at DESC LIMIT 1
+  `).get(resetEmail);
+  assert.ok(otpRow, 'Active OTP token exists in DB');
+  assert.equal(otpRow.otp_code.length, 6);
+
+  // 6. Valid password reset & instant auto-login
+  const validResetRes = await fetch(`${baseUrl}/api/auth/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: resetEmail, otpCode: otpRow.otp_code, newPassword })
+  });
+  assert.strictEqual(validResetRes.status, 200);
+  const validResetData = await validResetRes.json();
+  assert.strictEqual(validResetData.success, true);
+  assert.strictEqual(validResetData.user.email, resetEmail);
+
+  // Verify session cookie was issued for auto-login
+  const resetCookieHeader = validResetRes.headers.get('set-cookie');
+  assert.ok(resetCookieHeader && resetCookieHeader.includes('qs_session='), 'Sets session cookie on reset');
+
+  // 7. Verify OTP replay rejection (cannot reuse the same OTP)
+  const replayRes = await fetch(`${baseUrl}/api/auth/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: resetEmail, otpCode: otpRow.otp_code, newPassword: 'AnotherPassword789!' })
+  });
+  assert.strictEqual(replayRes.status, 400, 'Rejects re-used OTP code');
+
+  // 8. Verify user can log in with new password
+  const newLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: resetEmail, password: newPassword })
+  });
+  assert.strictEqual(newLoginRes.status, 200, 'Logs in with new password');
+
+  // 9. Verify old password no longer works
+  const oldLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: resetEmail, password: initialPassword })
+  });
+  assert.strictEqual(oldLoginRes.status, 401, 'Rejects old password');
+});
+

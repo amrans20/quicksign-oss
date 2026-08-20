@@ -38,18 +38,54 @@ const btnHeaderPricing = document.getElementById('btnHeaderPricing');
 // Auth Modal
 const authModal = document.getElementById('authModal');
 const btnCloseAuthModal = document.getElementById('btnCloseAuthModal');
+const authModalMainView = document.getElementById('authModalMainView');
 const tabLogin = document.getElementById('tabLogin');
 const tabRegister = document.getElementById('tabRegister');
 const authForm = document.getElementById('authForm');
 const authEmail = document.getElementById('authEmail');
 const authPassword = document.getElementById('authPassword');
 const passwordHint = document.getElementById('passwordHint');
+const btnOpenForgot = document.getElementById('btnOpenForgot');
 const otpGroup = document.getElementById('otpGroup');
 const authOtpCode = document.getElementById('authOtpCode');
 const authErrorBox = document.getElementById('authErrorBox');
 const btnAuthSubmit = document.getElementById('btnAuthSubmit');
 const btnAuthSubmitText = document.getElementById('btnAuthSubmitText');
 const btnGoogleAuth = document.getElementById('btnGoogleAuth');
+
+// Forgot Password Wizard Elements
+const forgotStep1 = document.getElementById('forgotStep1');
+const forgotFormStep1 = document.getElementById('forgotFormStep1');
+const forgotEmail = document.getElementById('forgotEmail');
+const forgotErrorBox1 = document.getElementById('forgotErrorBox1');
+const btnSendForgotOtp = document.getElementById('btnSendForgotOtp');
+const btnSendForgotOtpText = document.getElementById('btnSendForgotOtpText');
+const btnBackToLoginFromStep1 = document.getElementById('btnBackToLoginFromStep1');
+
+const forgotStep2 = document.getElementById('forgotStep2');
+const forgotFormStep2 = document.getElementById('forgotFormStep2');
+const forgotTargetEmailDisplay = document.getElementById('forgotTargetEmailDisplay');
+const btnChangeForgotEmail = document.getElementById('btnChangeForgotEmail');
+const forgotOtpCode = document.getElementById('forgotOtpCode');
+const forgotResendCountdown = document.getElementById('forgotResendCountdown');
+const forgotCountdownSec = document.getElementById('forgotCountdownSec');
+const btnResendForgotOtp = document.getElementById('btnResendForgotOtp');
+const forgotErrorBox2 = document.getElementById('forgotErrorBox2');
+const btnVerifyForgotOtp = document.getElementById('btnVerifyForgotOtp');
+const btnVerifyForgotOtpText = document.getElementById('btnVerifyForgotOtpText');
+const btnBackToStep1 = document.getElementById('btnBackToStep1');
+
+const forgotStep3 = document.getElementById('forgotStep3');
+const forgotFormStep3 = document.getElementById('forgotFormStep3');
+const forgotNewPassword = document.getElementById('forgotNewPassword');
+const forgotConfirmPassword = document.getElementById('forgotConfirmPassword');
+const btnToggleNewPassword = document.getElementById('btnToggleNewPassword');
+const btnToggleConfirmPassword = document.getElementById('btnToggleConfirmPassword');
+const forgotPasswordMatchText = document.getElementById('forgotPasswordMatchText');
+const forgotErrorBox3 = document.getElementById('forgotErrorBox3');
+const btnSubmitNewPassword = document.getElementById('btnSubmitNewPassword');
+const btnSubmitNewPasswordText = document.getElementById('btnSubmitNewPasswordText');
+const btnCancelForgot = document.getElementById('btnCancelForgot');
 
 // Account Modal
 const accountModal = document.getElementById('accountModal');
@@ -204,8 +240,92 @@ function updateUserNav() {
   }
 }
 
+let forgotState = 'main'; // 'main', 'step1', 'step2', 'step3'
+let forgotCooldownTimer = null;
+let forgotCooldownRemaining = 0;
+let activeForgotEmail = '';
+
+function setAuthModalState(state) {
+  forgotState = state;
+  if (authErrorBox) authErrorBox.style.display = 'none';
+  if (forgotErrorBox1) forgotErrorBox1.style.display = 'none';
+  if (forgotErrorBox2) forgotErrorBox2.style.display = 'none';
+  if (forgotErrorBox3) forgotErrorBox3.style.display = 'none';
+
+  if (authModalMainView) authModalMainView.style.display = state === 'main' ? 'block' : 'none';
+  if (forgotStep1) forgotStep1.style.display = state === 'step1' ? 'block' : 'none';
+  if (forgotStep2) forgotStep2.style.display = state === 'step2' ? 'block' : 'none';
+  if (forgotStep3) forgotStep3.style.display = state === 'step3' ? 'block' : 'none';
+
+  if (state === 'step1') {
+    if (forgotEmail) {
+      if (authEmail && authEmail.value.trim()) {
+        forgotEmail.value = authEmail.value.trim();
+      }
+      setTimeout(() => forgotEmail.focus(), 50);
+    }
+  } else if (state === 'step2') {
+    if (forgotOtpCode) {
+      forgotOtpCode.value = '';
+      setTimeout(() => forgotOtpCode.focus(), 50);
+    }
+  } else if (state === 'step3') {
+    if (forgotNewPassword) {
+      forgotNewPassword.value = '';
+      if (forgotConfirmPassword) forgotConfirmPassword.value = '';
+      if (forgotPasswordMatchText) forgotPasswordMatchText.style.display = 'none';
+      setTimeout(() => forgotNewPassword.focus(), 50);
+    }
+  } else if (state === 'main') {
+    if (authEmail) setTimeout(() => authEmail.focus(), 50);
+  }
+}
+
+function startForgotCooldownTimer(seconds = 60) {
+  clearInterval(forgotCooldownTimer);
+  forgotCooldownRemaining = seconds;
+  if (forgotResendCountdown) forgotResendCountdown.style.display = 'inline';
+  if (btnResendForgotOtp) btnResendForgotOtp.style.display = 'none';
+  if (forgotCountdownSec) forgotCountdownSec.textContent = forgotCooldownRemaining;
+
+  forgotCooldownTimer = setInterval(() => {
+    forgotCooldownRemaining--;
+    if (forgotCooldownRemaining <= 0) {
+      clearInterval(forgotCooldownTimer);
+      if (forgotResendCountdown) forgotResendCountdown.style.display = 'none';
+      if (btnResendForgotOtp) btnResendForgotOtp.style.display = 'inline';
+    } else {
+      if (forgotCountdownSec) forgotCountdownSec.textContent = forgotCooldownRemaining;
+    }
+  }, 1000);
+}
+
+function updatePasswordMatchFeedback() {
+  if (!forgotNewPassword || !forgotConfirmPassword || !forgotPasswordMatchText) return;
+  const p1 = forgotNewPassword.value;
+  const p2 = forgotConfirmPassword.value;
+
+  if (!p2) {
+    forgotPasswordMatchText.style.display = 'none';
+    return;
+  }
+
+  if (p1 === p2 && p1.length >= 6) {
+    forgotPasswordMatchText.textContent = '✓ Passwords match';
+    forgotPasswordMatchText.className = 'password-match-hint match';
+    forgotPasswordMatchText.style.display = 'block';
+  } else if (p1 !== p2) {
+    forgotPasswordMatchText.textContent = '✗ Passwords do not match';
+    forgotPasswordMatchText.className = 'password-match-hint mismatch';
+    forgotPasswordMatchText.style.display = 'block';
+  } else {
+    forgotPasswordMatchText.style.display = 'none';
+  }
+}
+
 function openAuthModal(mode = 'login') {
   currentAuthMode = mode;
+  setAuthModalState('main');
   authErrorBox.style.display = 'none';
   otpGroup.style.display = 'none';
   authOtpCode.value = '';
@@ -227,6 +347,7 @@ function openAuthModal(mode = 'login') {
 
 function closeAuthModal() {
   authModal.classList.remove('active');
+  clearInterval(forgotCooldownTimer);
 }
 
 function openAccountModal() {
@@ -425,6 +546,211 @@ authForm.addEventListener('submit', async (e) => {
     btnAuthSubmitText.textContent = currentAuthMode === 'login' ? 'Sign In' : 'Create Free Account';
   }
 });
+
+// ==========================================
+// In-Modal Password Recovery Event Handlers
+// ==========================================
+
+if (btnOpenForgot) {
+  btnOpenForgot.addEventListener('click', () => {
+    setAuthModalState('step1');
+  });
+}
+
+if (btnBackToLoginFromStep1) {
+  btnBackToLoginFromStep1.addEventListener('click', () => {
+    setAuthModalState('main');
+  });
+}
+
+if (btnChangeForgotEmail) {
+  btnChangeForgotEmail.addEventListener('click', () => {
+    setAuthModalState('step1');
+  });
+}
+
+if (btnBackToStep1) {
+  btnBackToStep1.addEventListener('click', () => {
+    setAuthModalState('step1');
+  });
+}
+
+if (btnCancelForgot) {
+  btnCancelForgot.addEventListener('click', () => {
+    setAuthModalState('main');
+  });
+}
+
+// Step 1: Send Reset OTP Code
+if (forgotFormStep1) {
+  forgotFormStep1.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (forgotErrorBox1) forgotErrorBox1.style.display = 'none';
+    const email = forgotEmail ? forgotEmail.value.trim() : '';
+    if (!email) return;
+
+    activeForgotEmail = email;
+    if (btnSendForgotOtp) btnSendForgotOtp.disabled = true;
+    if (btnSendForgotOtpText) btnSendForgotOtpText.textContent = 'Sending Code...';
+
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to send verification code');
+      }
+
+      if (forgotTargetEmailDisplay) forgotTargetEmailDisplay.textContent = email;
+      startForgotCooldownTimer(60);
+      setAuthModalState('step2');
+    } catch (err) {
+      if (forgotErrorBox1) {
+        forgotErrorBox1.textContent = err.message;
+        forgotErrorBox1.style.display = 'block';
+      }
+    } finally {
+      if (btnSendForgotOtp) btnSendForgotOtp.disabled = false;
+      if (btnSendForgotOtpText) btnSendForgotOtpText.textContent = 'Send Verification Code';
+    }
+  });
+}
+
+// Resend OTP Code in Step 2
+if (btnResendForgotOtp) {
+  btnResendForgotOtp.addEventListener('click', async () => {
+    if (!activeForgotEmail) return;
+    if (forgotErrorBox2) forgotErrorBox2.style.display = 'none';
+    btnResendForgotOtp.disabled = true;
+
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: activeForgotEmail })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to resend code');
+      startForgotCooldownTimer(60);
+      showToast('A new 6-digit code has been sent to your email.');
+    } catch (err) {
+      if (forgotErrorBox2) {
+        forgotErrorBox2.textContent = err.message;
+        forgotErrorBox2.style.display = 'block';
+      }
+    } finally {
+      btnResendForgotOtp.disabled = false;
+    }
+  });
+}
+
+// Step 2: Verify 6-Digit Code
+if (forgotFormStep2) {
+  forgotFormStep2.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (forgotErrorBox2) forgotErrorBox2.style.display = 'none';
+    const code = forgotOtpCode ? forgotOtpCode.value.trim() : '';
+    if (code.length !== 6) {
+      if (forgotErrorBox2) {
+        forgotErrorBox2.textContent = 'Please enter the complete 6-digit verification code.';
+        forgotErrorBox2.style.display = 'block';
+      }
+      return;
+    }
+    setAuthModalState('step3');
+  });
+}
+
+// Password Eye Toggles
+if (btnToggleNewPassword && forgotNewPassword) {
+  btnToggleNewPassword.addEventListener('click', () => {
+    const isPass = forgotNewPassword.type === 'password';
+    forgotNewPassword.type = isPass ? 'text' : 'password';
+    btnToggleNewPassword.textContent = isPass ? '🙈' : '👁️';
+  });
+}
+
+if (btnToggleConfirmPassword && forgotConfirmPassword) {
+  btnToggleConfirmPassword.addEventListener('click', () => {
+    const isPass = forgotConfirmPassword.type === 'password';
+    forgotConfirmPassword.type = isPass ? 'text' : 'password';
+    btnToggleConfirmPassword.textContent = isPass ? '🙈' : '👁️';
+  });
+}
+
+// Real-time Match Validation
+if (forgotNewPassword) {
+  forgotNewPassword.addEventListener('input', updatePasswordMatchFeedback);
+}
+if (forgotConfirmPassword) {
+  forgotConfirmPassword.addEventListener('input', updatePasswordMatchFeedback);
+}
+
+// Step 3: Submit New Password & Smart Auto-Login
+if (forgotFormStep3) {
+  forgotFormStep3.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (forgotErrorBox3) forgotErrorBox3.style.display = 'none';
+    const newPassword = forgotNewPassword ? forgotNewPassword.value : '';
+    const confirmPassword = forgotConfirmPassword ? forgotConfirmPassword.value : '';
+    const otpCode = forgotOtpCode ? forgotOtpCode.value.trim() : '';
+
+    if (newPassword.length < 6) {
+      if (forgotErrorBox3) {
+        forgotErrorBox3.textContent = 'Password must be at least 6 characters long.';
+        forgotErrorBox3.style.display = 'block';
+      }
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      if (forgotErrorBox3) {
+        forgotErrorBox3.textContent = 'Passwords do not match. Please verify.';
+        forgotErrorBox3.style.display = 'block';
+      }
+      return;
+    }
+
+    if (btnSubmitNewPassword) btnSubmitNewPassword.disabled = true;
+    if (btnSubmitNewPasswordText) btnSubmitNewPasswordText.textContent = 'Resetting Password...';
+
+    try {
+      const res = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: activeForgotEmail,
+          otpCode,
+          newPassword
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to reset password.');
+      }
+
+      // Auto-login success!
+      currentUser = data.user;
+      updateUserNav();
+      closeAuthModal();
+      loadMyRooms();
+      showToast('✓ Password reset successfully! Welcome back.');
+      setAuthModalState('main');
+    } catch (err) {
+      if (forgotErrorBox3) {
+        forgotErrorBox3.textContent = err.message;
+        forgotErrorBox3.style.display = 'block';
+      }
+    } finally {
+      if (btnSubmitNewPassword) btnSubmitNewPassword.disabled = false;
+      if (btnSubmitNewPasswordText) btnSubmitNewPasswordText.textContent = 'Reset Password & Sign In';
+    }
+  });
+}
 
 // 1-Click Google Sign-In Simulation / Integration
 btnGoogleAuth.addEventListener('click', async () => {

@@ -58,8 +58,8 @@ test('Browser Test 1: Host Landing Page Loads with Assets & Meta', async () => {
   assert.ok(!html.includes('3-Slot Permanent Cloud Sync'), 'Must remove 3-Slot Permanent Cloud Sync');
   assert.ok(!html.includes('Zero OTP Gate on Rooms'), 'Must remove Zero OTP Gate on Rooms');
   assert.ok(html.includes('btnBuyProMailto'), 'Must have smart mailto button');
-  assert.ok(html.includes('/css/style.css?v=1.1.7'), 'Must include versioned style.css query parameter');
-  assert.ok(html.includes('/js/host.js?v=1.1.7'), 'Must include versioned host.js query parameter');
+  assert.ok(html.includes('/css/style.css?v=1.2.0'), 'Must include versioned style.css query parameter');
+  assert.ok(html.includes('/js/host.js?v=1.2.0'), 'Must include versioned host.js query parameter');
 
   // Verify v1.1.1 layout and DOM components
   assert.ok(html.includes('id="roomsSearchInput"'), 'Must have rooms real-time search input');
@@ -668,8 +668,8 @@ test('Browser Test 8: Mobile Viewport Placement Action Bar & Option A Streamline
   assert.ok(selfSignHtml.includes('id="scaleControls"'), 'Self-Sign must have scaleControls');
   assert.ok(selfSignHtml.includes('id="placementGuideText"'), 'Self-Sign must have placementGuideText');
   assert.ok(selfSignHtml.includes('desktop-text-inline') && selfSignHtml.includes('mobile-text-inline'), 'Self-Sign must contain responsive inline text spans');
-  assert.ok(selfSignHtml.includes('/css/viewer.css?v=1.1.7'), 'Self-Sign must include versioned viewer.css query parameter');
-  assert.ok(selfSignHtml.includes('/js/selfSign.js?v=1.1.7'), 'Self-Sign must include versioned selfSign.js query parameter');
+  assert.ok(selfSignHtml.includes('/css/viewer.css?v=1.2.0'), 'Self-Sign must include versioned viewer.css query parameter');
+  assert.ok(selfSignHtml.includes('/js/selfSign.js?v=1.2.0'), 'Self-Sign must include versioned selfSign.js query parameter');
 
   // 2. Check Signer View HTML & responsive structure
   // Create a dummy room to fetch /sign/:id
@@ -701,8 +701,8 @@ test('Browser Test 8: Mobile Viewport Placement Action Bar & Option A Streamline
   assert.ok(signHtml.includes('id="scaleControls"'), 'Signer view must have scaleControls');
   assert.ok(signHtml.includes('id="placementGuideText"'), 'Signer view must have placementGuideText');
   assert.ok(signHtml.includes('✓ Lock Signature'), 'Signer view must contain concise mobile lock label');
-  assert.ok(signHtml.includes('/css/viewer.css?v=1.1.7'), 'Signer view must include versioned viewer.css query parameter');
-  assert.ok(signHtml.includes('/js/viewer.js?v=1.1.7'), 'Signer view must include versioned viewer.js query parameter');
+  assert.ok(signHtml.includes('/css/viewer.css?v=1.2.0'), 'Signer view must include versioned viewer.css query parameter');
+  assert.ok(signHtml.includes('/js/viewer.js?v=1.2.0'), 'Signer view must include versioned viewer.js query parameter');
 
   // Clean up test room
   if (fs.existsSync(roomDir)) fs.rmSync(roomDir, { recursive: true, force: true });
@@ -743,6 +743,54 @@ test('Browser Test 9: Direct Self-Sign Locked Placement Hardening & Option A Cle
   assert.ok(selfSignJs.includes('existing-signature-label'), 'selfSign.js must support .existing-signature-label');
   assert.ok(!selfSignJs.includes('removeBtn.className = \'chip-cancel-btn\''), 'selfSign.js must not attach chip-cancel-btn to locked signatures');
 });
+
+test('Browser Test 10: In-Modal 3-Step Password Recovery Wizard & Accessibility Verification (v1.2.0)', async () => {
+  // 1. Check index.html DOM structure & accessibility attributes
+  const indexHtmlRes = await fetch(`${baseUrl}/index.html`);
+  assert.equal(indexHtmlRes.status, 200);
+  const indexHtml = await indexHtmlRes.text();
+
+  assert.ok(indexHtml.includes('id="btnOpenForgot"'), 'index.html must include #btnOpenForgot trigger link');
+  assert.ok(indexHtml.includes('Forgot password?'), 'index.html must display "Forgot password?" text');
+  assert.ok(indexHtml.includes('id="authModalMainView"'), 'index.html must containerize #authModalMainView');
+  assert.ok(indexHtml.includes('id="forgotStep1"'), 'index.html must include #forgotStep1');
+  assert.ok(indexHtml.includes('id="forgotStep2"'), 'index.html must include #forgotStep2');
+  assert.ok(indexHtml.includes('id="forgotStep3"'), 'index.html must include #forgotStep3');
+  assert.ok(indexHtml.includes('id="forgotEmail"'), 'index.html must include #forgotEmail');
+  assert.ok(indexHtml.includes('id="forgotOtpCode"'), 'index.html must include #forgotOtpCode');
+  assert.ok(indexHtml.includes('inputmode="numeric"'), 'index.html must enforce numeric inputmode on OTP');
+  assert.ok(indexHtml.includes('autocomplete="one-time-code"'), 'index.html must support one-time-code autocomplete');
+  assert.ok(indexHtml.includes('id="forgotNewPassword"'), 'index.html must include #forgotNewPassword');
+  assert.ok(indexHtml.includes('id="forgotConfirmPassword"'), 'index.html must include #forgotConfirmPassword');
+  assert.ok(indexHtml.includes('id="forgotPasswordMatchText"'), 'index.html must include #forgotPasswordMatchText');
+  assert.ok(indexHtml.includes('id="forgotResendCountdown"'), 'index.html must include #forgotResendCountdown');
+  assert.ok(indexHtml.includes('role="alert" aria-live="polite"'), 'index.html error banners must be accessible (WCAG 2.1 AA)');
+
+  // 2. Check style.css wizard & responsive styles
+  const styleCssRes = await fetch(`${baseUrl}/css/style.css`);
+  assert.equal(styleCssRes.status, 200);
+  const styleCss = await styleCssRes.text();
+
+  assert.ok(styleCss.includes('.auth-link-btn'), 'style.css must style .auth-link-btn');
+  assert.ok(styleCss.includes('.otp-input-large'), 'style.css must style .otp-input-large');
+  assert.ok(styleCss.includes('.countdown-container'), 'style.css must style .countdown-container');
+  assert.ok(styleCss.includes('.password-match-hint'), 'style.css must style .password-match-hint');
+  assert.ok(styleCss.includes('.input-eye-btn'), 'style.css must style .input-eye-btn');
+  assert.ok(styleCss.includes('.btn-link-action'), 'style.css must style .btn-link-action');
+
+  // 3. Check host.js state machine & auto-login logic
+  const hostJsRes = await fetch(`${baseUrl}/js/host.js`);
+  assert.equal(hostJsRes.status, 200);
+  const hostJs = await hostJsRes.text();
+
+  assert.ok(hostJs.includes('function setAuthModalState('), 'host.js must define setAuthModalState');
+  assert.ok(hostJs.includes('function startForgotCooldownTimer('), 'host.js must define startForgotCooldownTimer');
+  assert.ok(hostJs.includes('function updatePasswordMatchFeedback('), 'host.js must define updatePasswordMatchFeedback');
+  assert.ok(hostJs.includes('POST /api/auth/forgot-password') || hostJs.includes("'/api/auth/forgot-password'"), 'host.js must call forgot-password endpoint');
+  assert.ok(hostJs.includes('POST /api/auth/reset-password') || hostJs.includes("'/api/auth/reset-password'"), 'host.js must call reset-password endpoint');
+  assert.ok(hostJs.includes('Password reset successfully! Welcome back'), 'host.js must display auto-login welcome toast');
+});
+
 
 
 

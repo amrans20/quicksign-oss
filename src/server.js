@@ -455,6 +455,93 @@ app.post('/api/auth/verify-otp', (req, res) => {
 });
 
 /**
+ * Forgot Password - Send 6-Digit Reset Code
+ */
+app.post('/api/auth/forgot-password', async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email || typeof email !== 'string') {
+      return res.status(400).json({ error: 'Please provide a valid email address.' });
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const user = UserModel.getByEmail(cleanEmail);
+
+    if (user) {
+      const otp = EmailService.createOtp(cleanEmail, 'reset_password', user.id);
+      await EmailService.sendOtpEmail(cleanEmail, otp.otpCode, 'reset_password');
+    } else {
+      // Log dev info if user not found, but return generic success to protect user privacy
+      console.log(`[Auth API] ℹ️ Password reset requested for non-existent email: ${cleanEmail}`);
+    }
+
+    res.json({
+      success: true,
+      message: 'If an account exists with this email, a 6-digit verification code has been sent.'
+    });
+  } catch (err) {
+    console.error('[Auth API] ❌ Forgot password error:', err.message);
+    const isCooldown = err.message.includes('Please wait');
+    res.status(isCooldown ? 429 : 400).json({ error: err.message || 'Failed to process password reset request.' });
+  }
+});
+
+/**
+ * Reset Password & Instant Auto-Login
+ */
+app.post('/api/auth/reset-password', async (req, res) => {
+  try {
+    const { email, otpCode, newPassword } = req.body;
+
+    if (!email || !otpCode || !newPassword) {
+      return res.status(400).json({ error: 'Email, 6-digit verification code, and new password are required.' });
+    }
+
+    if (typeof newPassword !== 'string' || newPassword.length < 6) {
+      return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
+    }
+
+    const cleanEmail = email.toLowerCase().trim();
+    const cleanOtp = String(otpCode).trim();
+
+    const isOtpValid = EmailService.verifyOtp(cleanEmail, cleanOtp, 'reset_password');
+    if (!isOtpValid) {
+      return res.status(400).json({ error: 'Invalid or expired 6-digit verification code. Please request a new code.' });
+    }
+
+    const user = UserModel.getByEmail(cleanEmail);
+    if (!user) {
+      return res.status(400).json({ error: 'No account found associated with this email.' });
+    }
+
+    // Hash new password and update in database
+    const passwordHash = await AuthService.hashPassword(newPassword);
+    UserModel.updatePassword(user.id, passwordHash);
+
+    // Auto-login: Issue session token cookie immediately
+    const updatedUser = UserModel.getById(user.id);
+    const token = AuthService.generateSessionToken(updatedUser);
+    res.cookie(AuthService.COOKIE_NAME, token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: AuthService.MAX_AGE_MS
+    });
+
+    console.log(`[Auth API] 🔑 Password reset successfully for ${cleanEmail} (ID: ${user.id})`);
+
+    res.json({
+      success: true,
+      message: 'Password reset successfully!',
+      user: AuthService.sanitizeUser(updatedUser)
+    });
+  } catch (err) {
+    console.error('[Auth API] ❌ Reset password error:', err);
+    res.status(500).json({ error: err.message || 'Failed to reset password.' });
+  }
+});
+
+/**
  * Update security / 2FA settings
  */
 app.post('/api/auth/settings', (req, res) => {

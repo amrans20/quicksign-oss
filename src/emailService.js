@@ -54,25 +54,35 @@ export const EmailService = {
    */
   async sendOtpEmail(email, otpCode, purpose = 'verify_email') {
     const cleanEmail = email.toLowerCase().trim();
-    const subject = purpose === 'reset_password' 
+    const isReset = purpose === 'reset_password';
+    const subject = isReset 
       ? 'QuickSignPDF — Password Reset Code' 
       : 'QuickSignPDF — Your 6-Digit Verification Code';
+
+    const headerText = isReset ? 'Password Reset Request' : 'Verification Code';
+    const leadText = isReset 
+      ? 'We received a request to reset your QuickSignPDF password. Use the 6-digit verification code below to proceed:' 
+      : 'Use the 6-digit verification code below:';
+    const footerText = isReset
+      ? 'If you did not request a password reset, you can safely ignore this email or contact support.'
+      : 'If you didn\'t request this code, you can safely ignore this email.';
 
     const html = `
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 500px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff;">
         <div style="text-align: center; margin-bottom: 20px;">
           <h2 style="color: #0f172a; margin: 0; font-size: 24px;">QuickSignPDF</h2>
-          <p style="color: #64748b; font-size: 14px; margin-top: 4px;">Multi-Party Parallel PDF Document Signer</p>
+          <p style="color: #64748b; font-size: 14px; margin-top: 4px;">Zero-Friction Document Signing</p>
         </div>
         <div style="background: #f8fafc; border-radius: 8px; padding: 20px; text-align: center; margin-bottom: 20px;">
-          <p style="color: #334155; font-size: 15px; margin: 0 0 12px 0;">Use the 6-digit verification code below:</p>
+          <h3 style="color: #1e293b; font-size: 16px; margin: 0 0 8px 0;">${headerText}</h3>
+          <p style="color: #334155; font-size: 14px; line-height: 1.5; margin: 0 0 16px 0;">${leadText}</p>
           <div style="font-size: 32px; font-weight: 700; letter-spacing: 6px; color: #2563eb; padding: 12px; background: #ffffff; border: 1px dashed #cbd5e1; border-radius: 6px; display: inline-block;">
             ${otpCode}
           </div>
           <p style="color: #94a3b8; font-size: 12px; margin-top: 12px; margin-bottom: 0;">This code expires in 10 minutes.</p>
         </div>
         <p style="color: #64748b; font-size: 13px; line-height: 1.5; margin: 0;">
-          If you didn't request this code, you can safely ignore this email.
+          ${footerText}
         </p>
       </div>
     `;
