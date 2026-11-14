@@ -33,6 +33,7 @@
 - **Janitor Service:** Runs every 30 minutes. Free rooms purged after 72h (3 days); Pro rooms purged after 14 days. Expired rooms return `HTTP 410 Gone`.
 
 ### Cloudflare Infrastructure & Edge Topology
+*(Full setup guide, KV binding, and Worker source code documented in [`CLOUDFLARE_SETUP.md`](CLOUDFLARE_SETUP.md))*.
 - **2-Tier Architecture:**
   1. *Tier 1 (VPS Local Tunnel):* `cloudflared tunnel --url http://localhost:$PORT` generates an ephemeral `https://<hash>.trycloudflare.com` tunnel.
   2. *Tier 2 (Permanent Public Edge):* Cloudflare Worker (`https://quicksign.example.workers.dev`) transparently reverse-proxies all traffic to the active tunnel.
