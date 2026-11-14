@@ -29,10 +29,27 @@
 
 ### High Concurrency & Edge Mechanics
 - **Gzip Stream Compression:** Enabled on HTML, JSON API responses, and SVGs (`compression`).
-- **Cloudflare Edge Caching (`Cache-Control: public, max-age=86400`):** Static assets (`style.css`, `viewer.css`, `*.js`, PDF.js CDN workers) cached for 24h.
-- **Dynamic API Isolation (`Cache-Control: no-cache, no-store, must-revalidate`):** Enforced on all `/api/*` endpoints.
 - **Adaptive Polling:** Client throttles from 4s to 25s when browser tab is inactive (`visibilitychange`), stopped immediately on sealed documents.
 - **Janitor Service:** Runs every 30 minutes. Free rooms purged after 72h (3 days); Pro rooms purged after 14 days. Expired rooms return `HTTP 410 Gone`.
+
+### Cloudflare Infrastructure & Edge Topology
+- **2-Tier Architecture:**
+  1. *Tier 1 (VPS Local Tunnel):* `cloudflared tunnel --url http://localhost:$PORT` generates an ephemeral `https://<hash>.trycloudflare.com` tunnel.
+  2. *Tier 2 (Permanent Public Edge):* Cloudflare Worker (`https://quicksign.example.workers.dev`) transparently reverse-proxies all traffic to the active tunnel.
+- **Automated Tunnel Sync Webhook:**
+  - When `cloudflared` starts or reconnects, `scripts/quicksign_web_wrapper.sh` extracts the new trycloudflare URL and updates the Worker:
+    ```bash
+    curl -s --max-time 10 --connect-timeout 5 -X POST "https://quicksign.example.workers.dev/__update_tunnel" \
+      -H "Authorization: Bearer CHANGE_ME_WORKER_SECRET" \
+      -H "Content-Type: application/json" \
+      -d '{"url":"https://<hash>.trycloudflare.com"}'
+    ```
+  - Successful sync writes `https://quicksign.example.workers.dev` to `web_app_url.txt` (read by `src/config.js` for public room share links).
+- **60-Second Edge Keep-Alive:** The supervisor runs a 60-second periodic heartbeat sync to keep all Cloudflare V8 edge isolates warm worldwide, eliminating cold-start 502 screens.
+- **Client IP Tracking (`cf-connecting-ip`):** `src/server.js` resolves real visitor IPs via `req.headers['cf-connecting-ip']` $\to$ `x-forwarded-for` $\to$ `socket.remoteAddress` for brute-force rate-limiting (10 failed attempts $\to$ 30-min lockout).
+- **Edge Caching vs API Isolation:**
+  - *Static Assets:* `Cache-Control: public, max-age=86400` (cached 24h at Cloudflare Edge and browser).
+  - *Dynamic APIs (`/api/*`):* `Cache-Control: no-cache, no-store, must-revalidate` (zero stale state during signing).
 
 ---
 
