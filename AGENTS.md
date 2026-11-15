@@ -38,7 +38,7 @@
 2. **Consult Reference:** Look up the target module in `PROJECT_KNOWLEDGE.md` to identify its exact dependencies and contracts. Read only that file.
 3. **Implement Surgically:** Keep changes localized and atomic. Avoid modifying unrelated files.
 4. **Verify Syntax & Tests:** Run `node -c <file>` for syntax checks, then `npm test`.
-5. **Version & Changelog:** When introducing features or fixes, bump version in `package.json`, update `?v=X.X.X` query parameters, and document changes in `CHANGELOG.md`.
+5. **Version & Git Tag Release:** When introducing features or fixes, bump version in `package.json`, update `?v=X.X.X` query parameters across HTML templates, and document release highlights directly in the annotated git tag (`git tag -a vX.X.X -m "..."`) and git commit (zero file token bloat).
 
 ---
 
