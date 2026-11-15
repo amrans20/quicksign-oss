@@ -25,13 +25,17 @@
    - Any modification to `style.css`, `viewer.css`, or frontend JS files requires updating query strings (`?v=X.X.X`) across all 4 HTML templates (`index.html`, `manage.html`, `sign.html`, `self-sign.html`) and test files.
 5. **Continuous Test Integrity:**
    - Run `npm test` before starting work and after any modification. All 25+ tests must pass green (100% success rate).
+6. **Selective File Access (Zero Token Waste):**
+   - **Do NOT** recursively scan or read all source files on startup.
+   - Use the **File Map** in `PROJECT_KNOWLEDGE.md` to identify and open **ONLY** the 1–3 specific files relevant to the current user prompt.
+   - **Continuing Work:** Read `tasks/` (`plan.md`, `todo.md`) or `specs/` **only** if the user explicitly mentions an ongoing task or active plan. Never load specs unnecessarily.
 
 ---
 
 ## 🔄 2. Standard Workflow for Any Task
 
 1. **Verify Baseline:** Run `npm test` to ensure zero existing regressions.
-2. **Consult Reference:** Check `PROJECT_KNOWLEDGE.md` for existing file dependencies, contracts, and database models before authoring code.
+2. **Consult Reference:** Look up the target module in `PROJECT_KNOWLEDGE.md` to identify its exact dependencies and contracts. Read only that file.
 3. **Implement Surgically:** Keep changes localized and atomic. Avoid modifying unrelated files.
 4. **Verify Syntax & Tests:** Run `node -c <file>` for syntax checks, then `npm test`.
 5. **Version & Changelog:** When introducing features or fixes, bump version in `package.json`, update `?v=X.X.X` query parameters, and document changes in `CHANGELOG.md`.

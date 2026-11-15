@@ -33,28 +33,29 @@
 - **Janitor Service:** Runs every 30 minutes. Free rooms purged after 72h (3 days); Pro rooms purged after 14 days. Expired rooms return `HTTP 410 Gone`.
 
 ### Cloudflare Infrastructure & Edge Topology
-*(Full setup guide, KV binding, and Worker source code documented in [`CLOUDFLARE_SETUP.md`](CLOUDFLARE_SETUP.md))*.
-- **2-Tier Architecture:**
-  1. *Tier 1 (VPS Local Tunnel):* `cloudflared tunnel --url http://localhost:$PORT` generates an ephemeral `https://<hash>.trycloudflare.com` tunnel.
-  2. *Tier 2 (Permanent Public Edge):* Cloudflare Worker (`https://quicksign.example.workers.dev`) transparently reverse-proxies all traffic to the active tunnel.
-- **Automated Tunnel Sync Webhook:**
-  - When `cloudflared` starts or reconnects, `scripts/quicksign_web_wrapper.sh` extracts the new trycloudflare URL and updates the Worker:
-    ```bash
-    curl -s --max-time 10 --connect-timeout 5 -X POST "https://quicksign.example.workers.dev/__update_tunnel" \
-      -H "Authorization: Bearer CHANGE_ME_WORKER_SECRET" \
-      -H "Content-Type: application/json" \
-      -d '{"url":"https://<hash>.trycloudflare.com"}'
-    ```
-  - Successful sync writes `https://quicksign.example.workers.dev` to `web_app_url.txt` (read by `src/config.js` for public room share links).
-- **60-Second Edge Keep-Alive:** The supervisor runs a 60-second periodic heartbeat sync to keep all Cloudflare V8 edge isolates warm worldwide, eliminating cold-start 502 screens.
+*(Complete dashboard setup, KV binding, and Worker code documented in [`CLOUDFLARE_SETUP.md`](CLOUDFLARE_SETUP.md))*.
+- **2-Tier Architecture:** `cloudflared tunnel` on VPS creates an ephemeral `https://*.trycloudflare.com` tunnel; Cloudflare Worker (`https://quicksign.example.workers.dev`) reverse-proxies all traffic to it.
+- **Automated Sync Webhook:** `quicksign_web_wrapper.sh` captures new tunnel URLs and POSTs to `https://quicksign.example.workers.dev/__update_tunnel` with `Bearer WORKER_SECRET`, saving the target to Cloudflare KV (`QUICKSIGN_KV`) and `web_app_url.txt` (`src/config.js` uses this as `BASE_URL`).
+- **60-Second Edge Keep-Alive:** Daemon supervisor sends a heartbeat every 60s to keep Cloudflare V8 isolates warm worldwide, eliminating cold-start 502s.
 - **Client IP Tracking (`cf-connecting-ip`):** `src/server.js` resolves real visitor IPs via `req.headers['cf-connecting-ip']` $\to$ `x-forwarded-for` $\to$ `socket.remoteAddress` for brute-force rate-limiting (10 failed attempts $\to$ 30-min lockout).
 - **Edge Caching vs API Isolation:**
   - *Static Assets:* `Cache-Control: public, max-age=86400` (cached 24h at Cloudflare Edge and browser).
-  - *Dynamic APIs (`/api/*`):* `Cache-Control: no-cache, no-store, must-revalidate` (zero stale state during signing).
+  - *Dynamic APIs (`/api/*`):* `Cache-Control: no-cache, no-store, must-revalidate` (zero stale state during live signing).
 
 ---
 
-## 2. Comprehensive File Map (What Each Code Does, Depends On & Produces)
+## 2. Feature-to-File Fast Router & Comprehensive File Map
+
+### 🎯 Feature-to-File Fast Router
+*When working on a specific feature, go directly to these files:*
+- **Host Room Creation & Dropzone:** `src/public/index.html` ➔ `src/public/js/host.js` ➔ `POST /api/rooms` (`src/server.js`) ➔ `RoomModel` (`src/database.js`).
+- **Host Room Management & Sealing:** `src/public/manage.html` ➔ `src/public/js/manage.js` ➔ `POST /api/rooms/:id/finalize` (`src/server.js` ➔ `src/pdfService.js`).
+- **Signer Document Viewing & Stamping:** `src/public/sign.html` ➔ `src/public/js/viewer.js` + `src/public/js/signaturePad.js` ➔ `POST /api/rooms/:id/signatures` (`src/server.js`).
+- **Direct Self-Signing (Ephemeral):** `src/public/self-sign.html` ➔ `src/public/js/selfSign.js` ➔ `POST /api/self-sign/stamp` (`src/server.js` ➔ `PdfService.stampPdfBuffer`).
+- **Auth, Password Recovery & OTP:** `src/public/index.html` (#authModal) ➔ `src/public/js/host.js` ➔ `/api/auth/*` (`src/server.js` ➔ `src/authService.js` + `src/emailService.js` + `UserModel`).
+- **Pro Licensing & Quotas:** `src/public/index.html` (#pricingModal) ➔ `src/licenseService.js` (`scripts/generate_key.js`).
+
+---
 
 ### Backend Core (`src/`)
 
@@ -105,44 +106,14 @@
 
 ## 3. Mathematical Formulas & Vector Invariants
 
-### A. Aspect-Ratio Locked Placement Formula
-Prevents signature distortion on screen across drag, resize handles, and mobile gestures (`viewer.js`, `selfSign.js`):
-$$\text{pageAspect} = \frac{W_{\text{page}}}{H_{\text{page}}}, \quad \text{sigAspect} = \frac{W_{\text{sig}}}{H_{\text{sig}}}$$
-$$\mathbf{\text{heightRatio} = \frac{\text{widthRatio} \times \text{pageAspect}}{\text{sigAspect}}}$$
-
-### B. PDF Coordinate Translation & Bounding Box Letterboxing
-Web origin is **top-left** $(0,0)$; PDF origin is **bottom-left** $(0,0)$ (`src/pdfService.js`):
-$$\text{boxWidth} = \text{sig.width\_ratio} \times \text{pageWidth}, \quad \text{boxHeight} = \text{sig.height\_ratio} \times \text{pageHeight}$$
-$$\text{boxX} = \text{sig.x\_ratio} \times \text{pageWidth}, \quad \mathbf{\text{boxTopPdf} = \text{pageHeight} - (\text{sig.y\_ratio} \times \text{pageHeight})}$$
-
-To guarantee ink is **never stretched**, `PdfService` fits the image inside the bounding box preserving `imgAspect`:
-```javascript
-const boxAspect = boxWidth / boxHeight;
-let drawWidth = boxWidth, drawHeight = boxHeight;
-if (imgAspect > boxAspect) {
-  drawWidth = boxWidth;
-  drawHeight = boxWidth / imgAspect;
-} else {
-  drawHeight = boxHeight;
-  drawWidth = boxHeight * imgAspect;
-}
-const offsetX = (boxWidth - drawWidth) / 2;
-const offsetY = (boxHeight - drawHeight) / 2;
-page.drawImage(pngImage, {
-  x: Math.max(0, boxX + offsetX),
-  y: Math.max(0, (boxTopPdf - boxHeight) + offsetY),
-  width: drawWidth,
-  height: drawHeight
-});
-```
-
-### C. Ink Auto-Cropping & Luminance Transparency Filter
-In `signaturePad.js`:
-- **`trimCanvas`:** Scans alpha channels to find $[x_{\min}, y_{\min}, x_{\max}, y_{\max}]$, adds a 6px margin, and crops excess transparent space so chip handles wrap tightly around actual ink.
-- **Smart Transparency:** Analyzes pixel luminance: $\text{lum} = 0.299R + 0.587G + 0.114B$.
-  - $\text{lum} > 220 \implies \text{alpha} = 0$ (transparent paper background).
-  - $\text{lum} \in [175, 220] \implies$ anti-aliased edge feathering.
-  - $\text{lum} \le 175 \implies$ opaque dark ink.
+- **Aspect-Ratio Locked Placement (`viewer.js`, `selfSign.js`):** Prevents signature distortion across drag and scale handles:
+  $$\text{pageAspect} = \frac{W_{\text{page}}}{H_{\text{page}}}, \quad \text{sigAspect} = \frac{W_{\text{sig}}}{H_{\text{sig}}} \implies \mathbf{\text{heightRatio} = \frac{\text{widthRatio} \times \text{pageAspect}}{\text{sigAspect}}}$$
+- **PDF Coordinate Translation (`src/pdfService.js`):** Web origin is **top-left** $(0,0)$; PDF origin is **bottom-left** $(0,0)$:
+  $$\mathbf{\text{boxTopPdf} = \text{pageHeight} - (\text{sig.y\_ratio} \times \text{pageHeight})}$$
+  Fits image inside bounding box preserving aspect ratio: if (`imgAspect > boxAspect`) scale by width else scale by height; center with `(boxDim - drawDim)/2`. Signatures are never distorted.
+- **Ink Auto-Cropping & Transparency (`signaturePad.js`):**
+  - `trimCanvas` scans alpha channel for non-transparent bounding box $[x_{\min}, y_{\min}, x_{\max}, y_{\max}]$, adds 6px margin, crops empty space.
+  - Smart Transparency: Calculates pixel luminance $\text{lum} = 0.299R + 0.587G + 0.114B$; values $> 220$ become transparent, anti-aliasing edges between $175$ and $220$.
 
 ---
 
@@ -150,71 +121,13 @@ In `signaturePad.js`:
 
 *Configured in WAL mode (`PRAGMA journal_mode = WAL;`) with foreign keys enabled.*
 
-```sql
-CREATE TABLE rooms (
-  id TEXT PRIMARY KEY,
-  title TEXT NOT NULL,
-  original_filename TEXT NOT NULL,
-  file_path TEXT NOT NULL,
-  target_page INTEGER,
-  total_pages INTEGER NOT NULL DEFAULT 1,
-  admin_key TEXT NOT NULL,
-  is_finalized INTEGER NOT NULL DEFAULT 0,
-  host_user_id TEXT,
-  expires_at TEXT,
-  created_at TEXT NOT NULL
-);
-
-CREATE TABLE signatures (
-  id TEXT PRIMARY KEY,
-  room_id TEXT NOT NULL,
-  signer_name TEXT,
-  signer_title TEXT,
-  page INTEGER NOT NULL,
-  x_ratio REAL NOT NULL,
-  y_ratio REAL NOT NULL,
-  width_ratio REAL NOT NULL,
-  height_ratio REAL NOT NULL,
-  signature_data TEXT NOT NULL,
-  show_name INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL,
-  FOREIGN KEY(room_id) REFERENCES rooms(id) ON DELETE CASCADE
-);
-
-CREATE TABLE users (
-  id TEXT PRIMARY KEY,
-  email TEXT UNIQUE NOT NULL,
-  password_hash TEXT,
-  role TEXT DEFAULT 'user',
-  subscription_tier TEXT DEFAULT 'free',
-  free_rooms_used INTEGER DEFAULT 0,
-  expires_at TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-
-CREATE TABLE otp_tokens (
-  id TEXT PRIMARY KEY,
-  user_id TEXT,
-  email TEXT NOT NULL,
-  otp_code TEXT NOT NULL,
-  purpose TEXT NOT NULL,             -- 'room_creation' or 'reset_password'
-  expires_at TEXT NOT NULL,
-  is_used INTEGER DEFAULT 0,
-  created_at TEXT NOT NULL
-);
-
-CREATE TABLE licenses (
-  id TEXT PRIMARY KEY,
-  key_code TEXT UNIQUE NOT NULL,
-  duration_days INTEGER NOT NULL,
-  tier TEXT NOT NULL DEFAULT 'pro',
-  is_redeemed INTEGER DEFAULT 0,
-  redeemed_by_user_id TEXT,
-  redeemed_at TEXT,
-  created_at TEXT NOT NULL
-);
-```
+| Table | Primary Key | Key Columns & Foreign Keys | Notes |
+| :--- | :--- | :--- | :--- |
+| `rooms` | `id TEXT` | `title`, `original_filename`, `file_path`, `target_page`, `total_pages`, `admin_key`, `is_finalized`, `host_user_id`, `expires_at`, `created_at` | Free: 72h / Pro: 14d expiration |
+| `signatures` | `id TEXT` | `room_id (FK -> rooms.id ON DELETE CASCADE)`, `signer_name`, `signer_title`, `page`, `x_ratio`, `y_ratio`, `width_ratio`, `height_ratio`, `signature_data`, `show_name`, `created_at` | Normalized coordinates ($0.0 \le r \le 1.0$) |
+| `users` | `id TEXT` | `email (UNIQUE)`, `password_hash`, `role`, `subscription_tier`, `free_rooms_used`, `expires_at`, `created_at`, `updated_at` | Tier: `'free'` or `'pro'` |
+| `otp_tokens` | `id TEXT` | `user_id`, `email`, `otp_code`, `purpose ('room_creation'\|'reset_password')`, `expires_at`, `is_used`, `created_at` | Single-use, 10-minute validity |
+| `licenses` | `id TEXT` | `key_code (UNIQUE)`, `duration_days`, `tier`, `is_redeemed`, `redeemed_by_user_id`, `redeemed_at`, `created_at` | Stacking duration arithmetic |
 
 ---
 

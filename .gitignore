@@ -54,9 +54,17 @@ scratch/
 *.swp
 *~
 
-# Legacy Documentation & Session Tasks (Consolidated in PROJECT_KNOWLEDGE.md)
-docs/
+# Ephemeral Planning, Tasks & Specs (Local only - never commit to git)
 tasks/
+specs/
+docs/
+reference/
+*.spec.md
+*.plan.md
+*.todo.md
+spec.md
+plan.md
+todo.md
 
 # IDE, Editor & OS metadata
 .vscode/
