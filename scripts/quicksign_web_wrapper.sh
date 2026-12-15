@@ -16,9 +16,17 @@ PORT=3000
 URL_FILE="$BASE/web_app_url.txt"
 RAW_TUNNEL_FILE="$BASE/web_app_tunnel_raw.txt"
 
-# Cloudflare Worker Subdomain Configuration
-WORKER_URL="https://quicksign.example.workers.dev"
-WORKER_SECRET="CHANGE_ME_WORKER_SECRET"
+# Load optional .env overrides (WORKER_URL, WORKER_SECRET, PORT)
+if [[ -f "$BASE/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$BASE/.env"
+  set +a
+fi
+
+# Cloudflare Worker Subdomain Configuration (optional; leave empty for direct trycloudflare.com URL)
+WORKER_URL="${WORKER_URL:-}"
+WORKER_SECRET="${WORKER_SECRET:-}"
 
 # Helper to sync tunnel URL to Cloudflare Worker
 sync_worker() {

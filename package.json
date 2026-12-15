@@ -1,9 +1,17 @@
 {
   "name": "quicksign",
-  "version": "1.2.0",
-  "description": "Multi-Party Parallel PDF Signer with Cloudflare Quick Tunnel support",
+  "version": "1.2.1",
+  "description": "Self-hosted multi-party parallel PDF signer with vector stamping (pdf-lib) and Cloudflare Tunnel support",
   "main": "src/server.js",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/amrans20/quicksign-oss.git"
+  },
+  "homepage": "https://github.com/amrans20/quicksign-oss#readme",
+  "bugs": {
+    "url": "https://github.com/amrans20/quicksign-oss/issues"
+  },
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
@@ -28,6 +36,6 @@
     "cloudflare-tunnel",
     "self-hosted"
   ],
-  "author": "",
-  "license": "ISC"
+  "author": "amrans20",
+  "license": "MIT"
 }

@@ -1,130 +1,116 @@
 # QuickSign ✍️
-### Multi-Party Parallel PDF Signer (Self-Hosted on Ubuntu Server with Free Cloudflare Tunnel)
 
-QuickSign is a self-hosted web tool that allows you to upload any multi-page PDF (e.g. 10–30+ pages), set a target signature page (e.g. Page 12 of 13), and generate a **single shareable link**. Multiple people can sign the document **in parallel at the exact same time** without circulating it serially or registering user accounts.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 
-When everyone is done, the host seals the document with one click and downloads the finalized vector PDF.
+**Self-hosted multi-party parallel PDF signer built with Node.js, Express, SQLite, and pure-JS `pdf-lib`.**
 
----
-
-## 🌟 Key Features
-
-1. **Parallel Collaborative Signing:** No more waiting for Signer 1 to email Signer 2. Everyone gets the same link and can sign simultaneously.
-2. **"🚀 Jump to Signature Page" Quick Navigation:** Built specifically for multi-page documents (Page 12 of 13, Page 19 of 20) so mobile users can jump directly to the signature block in 1 tap.
-3. **High-DPI Signature Pad:** Touch/stylus drawing or cursive name typing with instant preview and draggable/tappable placement.
-4. **Collision-Free Ghost Badges:** Existing signatures appear as occupied indicators in real time to prevent signers from stamping over each other.
-5. **Zero Domain Costs (Cloudflare Quick Tunnel):** Automated supervisor scripts launch a free HTTPS `trycloudflare.com` tunnel and dynamically update your share links.
-6. **Pure JavaScript Vector Stamping:** Uses `pdf-lib` to bake crisp vector signatures into the native PDF without OS dependencies like ImageMagick or Ghostscript.
+QuickSign lets a host upload any multi-page PDF (e.g., 10–30+ pages), pick a target signature page, and share **one link**. Multiple signers can draw or type their signatures **simultaneously in parallel** — with zero account registration required for signers and zero paid SaaS dependencies. Once everyone finishes, the host seals the PDF in one click to bake crisp vector signatures directly into the document.
 
 ---
 
-## 🚀 Ubuntu Server Deployment Guide
+## Key Features
 
-Follow these simple steps on your Ubuntu server:
+- **Parallel Multi-Party Signing:** Skip serial email chains — everyone signs the same document at the same time from one shareable link.
+- **1-Tap "Jump to Signature Page":** Built for long multi-page contracts and approval forms so mobile signers land directly on the signature block.
+- **Collision-Free Live Ghost Badges:** Existing signatures appear as occupied markers in real time so signers never stamp over each other.
+- **Pure JavaScript Vector Stamping:** Powered by `pdf-lib` with zero native OS dependencies (no ImageMagick, Ghostscript, or LibreOffice required).
+- **Self-Hosted & Lightweight:** Runs on any Node.js 18+/20+ host with embedded SQLite (`better-sqlite3`).
+- **Optional Zero-Domain HTTPS Hosting:** Includes supervisor scripts and an optional Cloudflare Worker + Quick Tunnel guide ([CLOUDFLARE_SETUP.md](CLOUDFLARE_SETUP.md)) for free HTTPS access without buying a domain or static IP.
 
-### Step 1: Clone or Copy the Repository
+---
+
+## Quick Start
+
 ```bash
-# Example directory on Ubuntu:
-mkdir -p /opt/quicksign
-cd /opt/quicksign
-
-# Copy the project files here
-```
-
-### Step 2: Install Node.js (v18 or v20+) & Dependencies
-```bash
-# If Node.js is not already installed:
-sudo apt update && sudo apt install -y curl
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt install -y nodejs
-
-# Install project dependencies:
-cd /opt/quicksign
+git clone https://github.com/amrans20/quicksign-oss.git
+cd quicksign-oss
 npm install
+cp .env.example .env
+npm start
 ```
 
-### Step 3: Ensure `cloudflared` is Installed
-```bash
-# If cloudflared is not already installed:
-curl -L --output cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
-sudo dpkg -i cloudflared.deb
-rm cloudflared.deb
-```
-
-### Step 4: Make Supervisor Scripts Executable
-```bash
-chmod +x /opt/quicksign/scripts/*.sh
-```
-
-### Step 5: Add Crontab for 24/7 Uptime
-Open your crontab editor:
-```bash
-crontab -e
-```
-
-Add these two lines at the bottom:
-```bash
-@reboot /bin/bash /opt/quicksign/scripts/quicksign_web_wrapper.sh >/dev/null 2>&1 &
-* * * * * /bin/bash /opt/quicksign/scripts/quicksign_web_monitor.sh >/dev/null 2>&1
-```
-
-### Step 6: Start Immediately (Manual 1st Run)
-```bash
-/bin/bash /opt/quicksign/scripts/quicksign_web_wrapper.sh >/dev/null 2>&1 &
-```
-
-Check your generated public Cloudflare link anytime:
-```bash
-cat /opt/quicksign/web_app_url.txt
-```
-Example output: `https://swift-signature-demo.trycloudflare.com`
+Open `http://localhost:3000` in your browser.
 
 ---
 
-## 🧪 Testing Locally
+## Configuration
 
-To run the automated test suite:
+Copy `.env.example` to `.env` and customize as needed:
+
+| Variable | Required | Description |
+| :--- | :---: | :--- |
+| `PORT` | No | HTTP listening port (default: `3000`) |
+| `BASE_URL` | No | Public base URL for generated share links |
+| `SESSION_SECRET` | Recommended | Secret key for signing host session cookies |
+| `SUPPORT_EMAIL` | No | Support email displayed in UI templates |
+| `GMAIL_USER` / `GMAIL_APP_PASSWORD` | No | Optional SMTP credentials for password-reset OTP emails |
+| `WORKER_URL` / `WORKER_SECRET` | No | Optional Cloudflare Worker reverse-proxy sync for VPS tunnel deployments |
+
+---
+
+## Running Tests
+
+QuickSign ships with unit, API, auth, license, PDF stamping, and end-to-end tests powered by Node's built-in test runner (`node:test`):
+
 ```bash
 npm test
 ```
 
-To run the local development server:
-```bash
-npm start
-# Open http://localhost:3000 in your browser
+---
+
+## Self-Hosting on Ubuntu + Cloudflare Tunnel (Optional)
+
+1. Install Node.js 20+ and `cloudflared` on your Linux host.
+2. Clone the repository into `/opt/quicksign`, run `npm ci`, and create `.env` from `.env.example`.
+3. Make the supervisor scripts executable:
+   ```bash
+   chmod +x /opt/quicksign/scripts/*.sh
+   ```
+4. Add a crontab watchdog (`crontab -e`):
+   ```cron
+   @reboot /bin/bash /opt/quicksign/scripts/quicksign_web_wrapper.sh >/dev/null 2>&1 &
+   * * * * * /bin/bash /opt/quicksign/scripts/quicksign_web_monitor.sh >/dev/null 2>&1
+   ```
+5. Check the active public URL anytime:
+   ```bash
+   cat /opt/quicksign/web_app_url.txt
+   ```
+
+For a permanent branded subdomain via Cloudflare Workers KV, see [CLOUDFLARE_SETUP.md](CLOUDFLARE_SETUP.md).
+
+---
+
+## Project Structure
+
+```text
+quicksign-oss/
+├── docs/                             # Specifications and architecture notes
+├── scripts/
+│   ├── quicksign_web_wrapper.sh      # Node + Cloudflare Tunnel supervisor
+│   ├── quicksign_web_monitor.sh      # Cron process health watchdog
+│   └── generate_key.js               # CLI activation key generator
+├── src/
+│   ├── server.js                     # Express app & REST API routes
+│   ├── config.js                     # Env loader & public URL resolver
+│   ├── database.js                   # SQLite schema & data models
+│   ├── authService.js                # Session auth & password recovery
+│   ├── pdfService.js                 # pdf-lib vector coordinate stamping
+│   └── public/                       # Host dashboard, signer viewer, signature pad
+├── tests/                            # Unit, API, auth, PDF, and E2E tests
+├── CLOUDFLARE_SETUP.md               # Optional Cloudflare Worker edge proxy guide
+├── CONTRIBUTING.md                   # Contribution guidelines
+├── SECURITY.md                       # Security policy & disclosure process
+└── LICENSE                           # MIT License
 ```
 
 ---
 
-## 📁 Project Structure
+## Contributing & Security
 
-```text
-onlinesignature/
-├── docs/
-│   └── SPEC.md                       # Full technical specification
-├── tasks/
-│   ├── plan.md                       # High-level architecture plan
-│   └── todo.md                       # Atomic task checklist
-├── scripts/
-│   ├── quicksign_web_wrapper.sh      # Background Node + Cloudflare tunnel manager
-│   └── quicksign_web_monitor.sh      # Cron supervisor script
-├── src/
-│   ├── server.js                     # Express app entry & API routes
-│   ├── config.js                     # Dynamic public URL resolver
-│   ├── database.js                   # SQLite schema & models (rooms, signatures)
-│   ├── pdfService.js                 # pdf-lib vector coordinate stamping
-│   └── public/
-│       ├── index.html                # Host PDF upload landing page
-│       ├── manage.html               # Host management & live signer dashboard
-│       ├── sign.html                 # Signer collaborative view & PDF.js viewer
-│       ├── css/
-│       │   ├── style.css             # Main styling & design tokens
-│       │   └── viewer.css            # PDF canvas & signature overlay styling
-│       └── js/
-│           ├── host.js               # Upload & room creation handler
-│           ├── manage.js             # Real-time roster polling & seal trigger
-│           ├── viewer.js             # PDF.js virtualized page renderer + quick-jump
-│           └── signaturePad.js       # Touch canvas signature drawing & cursive font generator
-├── uploads/                          # Stored source & signed finalized PDFs
-└── package.json
-```
+- Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+- To report a security vulnerability privately, see [SECURITY.md](SECURITY.md).
+
+## License
+
+Released under the [MIT License](LICENSE).

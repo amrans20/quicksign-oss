@@ -36,7 +36,7 @@ export const DATA_DIR = path.join(ROOT_DIR, 'data');
 export const UPLOADS_DIR = path.join(ROOT_DIR, 'uploads');
 export const URL_FILE = path.join(ROOT_DIR, 'web_app_url.txt');
 
-export const SUPPORT_EMAIL = 'support@example.com';
+export const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || 'support@example.com';
 export const PRICE_MONTHLY = 5;
 export const PRICE_ANNUAL = 20;
 
