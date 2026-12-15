@@ -1,7 +1,10 @@
 # QuickSign ✍️
 
+![QuickSign — Parallel Multi-Party PDF Signing](assets/quicksign-hero.jpg)
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![CI](https://github.com/amrans20/quicksign-oss/actions/workflows/ci.yml/badge.svg)](https://github.com/amrans20/quicksign-oss/actions/workflows/ci.yml)
 
 **Self-hosted multi-party parallel PDF signer built with Node.js, Express, SQLite, and pure-JS `pdf-lib`.**
 
@@ -19,6 +22,29 @@ Imagine you need **3+ clients or teammates (A, B, and C)** to sign a single PDF 
 **QuickSign solves this cleanly:**
 - **Parallel Signing (Default):** Upload the PDF once, optionally pick a target signature page (e.g., Page 12 of 15), and share **one link**. A, B, and C sign **simultaneously** in any order (no accounts required), see real-time occupied badges so they never overlap, and the host seals everyone's signatures into **one authoritative vector PDF** in a single click.
 - **Sequential Signing (Optional Mode):** When strict approval order *is* legally or operationally required (e.g., Manager → Legal → Finance), toggle **Sequential Mode** for step-gated handoffs and automatic sealing once the final signer completes.
+
+```mermaid
+flowchart LR
+    subgraph Serial["Traditional Serial Signing (Broken)"]
+        direction LR
+        S0["PDF"] --> SA["Signer A"]
+        SA -->|"Wait..."| SB["Signer B (Unreachable)"]
+        SA -->|"Skip to C"| SC["Signer C"]
+        SB -.->|"Replies later"| F1["PDF #1: A + B"]
+        SC -.-> F2["PDF #2: A + C (Forked!)"]
+    end
+
+    subgraph QuickSign["QuickSign Parallel Flow (1 Link)"]
+        direction LR
+        Q0["Upload PDF Once"] --> QLink["1 Shareable Link"]
+        QLink --> QA["Signer A"]
+        QLink --> QB["Signer B"]
+        QLink --> QC["Signer C"]
+        QA --> QSeal["1 Sealed Vector PDF (A + B + C)"]
+        QB --> QSeal
+        QC --> QSeal
+    end
+```
 
 ---
 
@@ -99,7 +125,7 @@ For a permanent branded subdomain via Cloudflare Workers KV, see [CLOUDFLARE_SET
 
 ```text
 quicksign-oss/
-├── docs/                             # Specifications and architecture notes
+├── assets/                           # README visual assets
 ├── scripts/
 │   ├── quicksign_web_wrapper.sh      # Node + Cloudflare Tunnel supervisor
 │   ├── quicksign_web_monitor.sh      # Cron process health watchdog

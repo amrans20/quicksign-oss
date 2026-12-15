@@ -16,6 +16,8 @@ node_modules/
 !/uploads/.gitkeep
 *.pdf
 *.png
+!assets/*.png
+!assets/*.jpg
 *.jpg
 *.jpeg
 *.webp
