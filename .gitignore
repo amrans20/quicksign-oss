@@ -36,6 +36,7 @@ tunnel_url.txt
 # Environment variables & secrets
 .env
 .env.*
+!.env.example
 *.env
 *.pem
 *.key
