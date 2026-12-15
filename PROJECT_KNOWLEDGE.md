@@ -1,7 +1,7 @@
 # 📋 QuickSignPDF — System Architecture & Knowledge Base
 
 > **Authoritative Technical Reference** for developers & AI agents.  
-> **Repository:** `https://github.com/amrans20/quicksign.git` | **Target Server:** `/opt/quicksign`  
+> **Repository:** `https://github.com/amrans20/quicksign-oss.git` | **Example Server Path:** `/opt/quicksign`  
 > **Production URL:** `https://quicksign.example.workers.dev` (Cloudflare Worker Reverse Proxy ➔ Cloudflare Tunnel ➔ VPS)  
 > **Supervisor:** `scripts/quicksign_web_wrapper.sh` (**NO PM2** — process self-heals when `node src/server.js` exits).
 

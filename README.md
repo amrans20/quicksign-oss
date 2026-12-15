@@ -5,13 +5,27 @@
 
 **Self-hosted multi-party parallel PDF signer built with Node.js, Express, SQLite, and pure-JS `pdf-lib`.**
 
-QuickSign lets a host upload any multi-page PDF (e.g., 10–30+ pages), pick a target signature page, and share **one link**. Multiple signers can draw or type their signatures **simultaneously in parallel** — with zero account registration required for signers and zero paid SaaS dependencies. Once everyone finishes, the host seals the PDF in one click to bake crisp vector signatures directly into the document.
+---
+
+## Why QuickSign? (The Problem It Solves)
+
+Imagine you need **3+ clients or teammates (A, B, and C)** to sign a single PDF document.
+
+**Traditional serial signing breaks down fast:**
+1. You send the PDF to **A**, wait for them to sign, then forward it to **B**.
+2. If **B** is busy or unreachable, the entire approval chain stalls.
+3. If you try to save time by sending A's copy straight to **C**, and **B** replies later, you end up with **two conflicting PDFs** — one signed by **A + B** and another signed by **A + C** — instead of a single finalized **A + B + C** document.
+
+**QuickSign solves this cleanly:**
+- **Parallel Signing (Default):** Upload the PDF once, optionally pick a target signature page (e.g., Page 12 of 15), and share **one link**. A, B, and C sign **simultaneously** in any order (no accounts required), see real-time occupied badges so they never overlap, and the host seals everyone's signatures into **one authoritative vector PDF** in a single click.
+- **Sequential Signing (Optional Mode):** When strict approval order *is* legally or operationally required (e.g., Manager → Legal → Finance), toggle **Sequential Mode** for step-gated handoffs and automatic sealing once the final signer completes.
 
 ---
 
 ## Key Features
 
-- **Parallel Multi-Party Signing:** Skip serial email chains — everyone signs the same document at the same time from one shareable link.
+- **Parallel Multi-Party Signing:** Eliminate version forks and waiting bottlenecks — everyone signs the same live room from one shareable link.
+- **Optional Sequential Mode:** Step-gated signing order with automatic next-signer email invites and auto-sealing when the final signer finishes.
 - **1-Tap "Jump to Signature Page":** Built for long multi-page contracts and approval forms so mobile signers land directly on the signature block.
 - **Collision-Free Live Ghost Badges:** Existing signatures appear as occupied markers in real time so signers never stamp over each other.
 - **Pure JavaScript Vector Stamping:** Powered by `pdf-lib` with zero native OS dependencies (no ImageMagick, Ghostscript, or LibreOffice required).

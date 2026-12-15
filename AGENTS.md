@@ -1,9 +1,9 @@
 # 🤖 AGENTS.md — AI Agent Operating Doctrine
 
-> **Project:** QuickSignPDF (`onlinesignature`)  
-> **Repository:** `https://github.com/amrans20/quicksign.git`  
-> **Live Production:** `https://quicksign.example.workers.dev` (Cloudflare Tunnel ➔ Ubuntu VPS)  
-> **Target Path on Server:** `/opt/quicksign`
+> **Project:** QuickSign (`quicksign-oss`)  
+> **Repository:** `https://github.com/amrans20/quicksign-oss.git`  
+> **Example Deployment:** `https://quicksign.example.workers.dev` (Cloudflare Tunnel ➔ Ubuntu VPS)  
+> **Example Server Path:** `/opt/quicksign`
 
 ---
 
